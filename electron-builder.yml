@@ -1,0 +1,34 @@
+appId: com.msrewards.automator
+productName: 微软积分助手
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**
+  - resources/**
+  - package.json
+asarUnpack:
+  - node_modules/playwright/**
+  - node_modules/playwright-core/**
+win:
+  icon: resources/icon.ico
+  target:
+    - target: portable
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+  executableName: 微软积分助手
+portable:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  requestExecutionLevel: asInvoker
+nsis:
+  artifactName: ${productName}-Setup-${version}-${arch}.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  shortcutName: 微软积分助手
+  perMachine: false
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/
