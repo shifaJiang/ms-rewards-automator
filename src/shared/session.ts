@@ -1,0 +1,194 @@
+/** 浏览器会话与 Cookie 管理（移植自 rewards/session.py）。
+ *
+ * 后台任务使用无头 HTTP 请求（快、无窗口），需要携带 Bing 登录会话 Cookie。
+ * Cookie 通过系统 Edge 登录后导出到本地文件；会话过期时调用 refreshCookies()
+ * 重新打开 Edge 同步登录态（每个账号独立浏览器 profile，切换账号互不影响）。
+ */
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { chromium } from 'playwright'
+import type { Config } from './config'
+import type { Logger } from './logger'
+import { AuthManager } from './auth'
+import type { AccountInfo } from './types'
+
+/** 需要导出的 Bing 相关域（与原版一致） */
+export const COOKIE_DOMAINS: string[] = [
+  'https://cn.bing.com/',
+  'https://www.bing.com/',
+  'https://rewards.bing.com/',
+  'https://login.live.com/'
+]
+
+export interface CookieRecord {
+  name: string
+  value: string
+  domain: string
+  path: string
+  expires: number
+  httpOnly: boolean
+  secure: boolean
+  sameSite: string
+}
+
+/** 单账号的浏览器会话（Cookie 存取 + 刷新）。 */
+export class BrowserSession {
+  readonly account: AccountInfo
+  readonly accountId: string
+  readonly cookiePath: string
+
+  private readonly cfg: Config
+  private readonly log: Logger | null
+
+  constructor(cfg: Config, log: Logger | null, account: AccountInfo) {
+    this.cfg = cfg
+    this.log = log
+    this.account = account
+    this.accountId = account.id
+    const base = path.join(path.dirname(cfg.path), 'cookies')
+    this.cookiePath = path.join(base, `${this.accountId}.json`)
+  }
+
+  private logRaw(icon: string, msg: string): void {
+    if (this.log) this.log.raw(icon, msg)
+  }
+
+  // ---------- Cookie 存取 ----------
+  private loadCookies(): CookieRecord[] {
+    if (!fs.existsSync(this.cookiePath)) return []
+    try {
+      const raw = fs.readFileSync(this.cookiePath, 'utf-8')
+      const data = JSON.parse(raw)
+      return Array.isArray(data) ? (data as CookieRecord[]) : []
+    } catch {
+      return []
+    }
+  }
+
+  saveCookies(cookies: CookieRecord[]): void {
+    fs.mkdirSync(path.dirname(this.cookiePath), { recursive: true })
+    fs.writeFileSync(this.cookiePath, JSON.stringify(cookies), 'utf-8')
+  }
+
+  cookieDict(): Record<string, string> {
+    const out: Record<string, string> = {}
+    for (const c of this.loadCookies()) {
+      if (c.name && c.value !== undefined) out[c.name] = c.value
+    }
+    return out
+  }
+
+  cookieString(): string {
+    return Object.entries(this.cookieDict())
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ')
+  }
+
+  hasCookies(): boolean {
+    return Object.keys(this.cookieDict()).length > 0
+  }
+
+  // ---------- 会话刷新（打开 Edge 同步登录态） ----------
+  /** 打开 Edge（复用账号 profile）访问 Bing 同步登录，导出 Cookie。 */
+  async refreshCookies(
+    progress: (msg: string) => void = () => undefined,
+    timeoutMs = 150000
+  ): Promise<boolean> {
+    const note = (msg: string): void => {
+      try {
+        progress(msg)
+      } catch {
+        // 忽略
+      }
+    }
+    const profileDir = this.cfg.accountProfileDir(this.accountId)
+    let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | null = null
+    try {
+      note('正在打开 Edge 同步登录会话，请确认浏览器已登录微软账号...')
+      context = await chromium.launchPersistentContext(profileDir, {
+        channel: 'msedge',
+        headless: false,
+        viewport: { width: 1100, height: 780 }
+      })
+      const page = context.newPage()
+      await page.goto('https://cn.bing.com/', { timeout: 60000 })
+      await page.waitForTimeout(4000)
+      const cookies = (await context.cookies(COOKIE_DOMAINS)) as unknown as CookieRecord[]
+      // 附带一个页面 JS 探测：判断是否已登录（出现用户菜单/头像）
+      let loggedIn = false
+      try {
+        const probe = await page.evaluate(
+          "() => document.body ? document.body.innerText.slice(0, 2000) : ''"
+        )
+        loggedIn = ['签到', 'Rewards', 'Points', '积分'].some((k) => probe.includes(k))
+      } catch {
+        // 忽略
+      }
+      this.saveCookies(cookies)
+      note(`Cookie 已导出 ${cookies.length} 项`)
+      await AuthManager.closeBrowserContext(context)
+      context = null
+      if (!loggedIn && cookies.length < 4) {
+        this.logRaw('🟡', 'Cookie 项偏少，可能尚未登录，建议手动在 Edge 中登录 Bing')
+      }
+      return cookies.length > 0
+    } catch (e) {
+      this.logRaw('🔴', `同步登录会话失败: ${(e as Error).message}`)
+      if (context) await AuthManager.closeBrowserContext(context).catch(() => undefined)
+      return false
+    }
+  }
+
+  // ---------- 浏览器内执行（兜底：requests 会话失效时） ----------
+  async pageExecute(script: string, url = 'https://cn.bing.com/', timeoutMs = 60000): Promise<string | null> {
+    const profileDir = this.cfg.accountProfileDir(this.accountId)
+    let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | null = null
+    try {
+      context = await chromium.launchPersistentContext(profileDir, {
+        channel: 'msedge',
+        headless: true
+      })
+      const page = context.newPage()
+      await page.goto(url, { timeout: timeoutMs })
+      const result = await page.evaluate(script)
+      await context.close().catch(() => undefined)
+      context = null
+      return result !== null && result !== undefined ? String(result) : ''
+    } catch {
+      if (context) await context.close().catch(() => undefined)
+      return null
+    }
+  }
+
+  // ---------- 搜索页兜底：页面内完成搜索请求 + 上报 ----------
+  /** 页面内执行搜索（携带完整浏览器指纹），并触发 rewardsapp 上报。 */
+  async searchViaPage(query: string, host = 'cn.bing.com'): Promise<boolean> {
+    const q = JSON.stringify(query)
+    const script = `
+(async () => {
+  const q = ${q};
+  const url = 'https://${host}/search?q=' + encodeURIComponent(q) + '&form=QBLH&mkt=zh-CN';
+  const res = await fetch(url, {headers: {'accept': 'text/html'}});
+  const text = await res.text();
+  const ig = (crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'').toUpperCase()
+              : Math.random().toString(36).slice(2, 12));
+  await fetch('https://${host}/rewardsapp/ncheader?ver=88888888&IID=SERP.5047&IG=' + ig + '&ajaxreq=1',
+    {method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'},
+      body:'wb=1;i=1;v=1'});
+  const act = await fetch('https://${host}/rewardsapp/reportActivity?IG=' + ig + '&IID=SERP.5047&q=' + encodeURIComponent(q) + '&form=QBLH&mkt=zh-CN&ajaxreq=1',
+    {method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'},
+      body:'url=' + encodeURIComponent('https://${host}/search?q=' + encodeURIComponent(q) + '&form=QBLH&mkt=zh-CN') + '&V=web'});
+  return (await act.text()).slice(0, 500);
+})()
+`
+    const result = await this.pageExecute(script, `https://${host}/`)
+    if (result === null) return false
+    // 会话未登录时上报响应含 IsAuthenticated:false
+    if (result.includes('IsAuthenticated')) {
+      const after = result.split('IsAuthenticated')[1]?.slice(0, 80) ?? ''
+      if (after.includes('false')) return false
+    }
+    return true
+  }
+}
