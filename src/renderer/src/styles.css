@@ -1,0 +1,163 @@
+/* 微软积分助手 —— 渲染进程全局样式（现代简约卡片风，移植自原 customtkinter 设计规范） */
+
+:root {
+  --card-radius: 14px;
+  --btn-radius: 9px;
+  --accent: #2a9df4;
+  --accent-hover: #1e7fd0;
+  --danger: #c1440e;
+  --danger-hover: #a03a0c;
+  --card-border-light: #e3e8f0;
+  --card-border-dark: #3a3a3a;
+}
+
+/* 浅色 / 深色 / 跟随系统：由 App.vue 依据配置在 html[data-theme] 上切换 */
+html[data-theme='light'] {
+  --bg: #f4f6fb;
+  --card-bg: #ffffff;
+  --card-border: var(--card-border-light);
+  --text: #1f2430;
+  --text-secondary: #6b7280;
+  --input-bg: #f0f2f7;
+  --input-border: #d7dce6;
+  --hover: #eef1f7;
+}
+html[data-theme='dark'] {
+  --bg: #1a1c22;
+  --card-bg: #23262e;
+  --card-border: var(--card-border-dark);
+  --text: #e6e8ee;
+  --text-secondary: #9aa1b0;
+  --input-bg: #2c303a;
+  --input-border: #3a3f4b;
+  --hover: #2c303a;
+}
+html[data-theme='system'] {
+  color-scheme: light dark;
+  --bg: #f4f6fb;
+  --card-bg: #ffffff;
+  --card-border: var(--card-border-light);
+  --text: #1f2430;
+  --text-secondary: #6b7280;
+  --input-bg: #f0f2f7;
+  --input-border: #d7dce6;
+  --hover: #eef1f7;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme='system'] {
+    --bg: #1a1c22;
+    --card-bg: #23262e;
+    --card-border: var(--card-border-dark);
+    --text: #e6e8ee;
+    --text-secondary: #9aa1b0;
+    --input-bg: #2c303a;
+    --input-border: #3a3f4b;
+    --hover: #2c303a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: '微软雅黑', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  user-select: none;
+  overflow: hidden;
+}
+
+#app {
+  height: 100vh;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--input-border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.btn {
+  border: none;
+  border-radius: var(--btn-radius);
+  padding: 7px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--input-bg);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+}
+
+.input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--btn-radius);
+  padding: 6px 8px;
+  outline: none;
+}
+.input:focus,
+select:focus {
+  border-color: var(--accent);
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
