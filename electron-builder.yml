@@ -22,7 +22,7 @@ win:
   executableName: 微软积分助手
 portable:
   artifactName: ${productName}-${version}-${arch}.${ext}
-  requestExecutionLevel: asInvoker
+  requestExecutionLevel: user
 nsis:
   artifactName: ${productName}-Setup-${version}-${arch}.${ext}
   oneClick: false

@@ -23,6 +23,7 @@ const currentAccount = computed(() =>
 )
 const points = ref<PointsInfo | null>(null)
 const taskRunning = ref(false)
+const userStopped = ref(false)
 const statusText = ref('就绪')
 const themeValue = ref('跟随系统')
 const accentValue = ref('蓝色')
@@ -75,8 +76,18 @@ function subscribeAll(): void {
       }
     }),
     window.msApi.onTaskStatus((s: TaskRunStatus) => {
+      const wasRunning = taskRunning.value
       taskRunning.value = s.running
-      statusText.value = s.running ? '运行中...' : '就绪'
+      if (wasRunning && !s.running) {
+        // 原版语义：运行结束 / 已停止，并自动刷新积分总览
+        statusText.value = userStopped.value ? '已停止' : '运行结束'
+        void refreshPoints()
+        if (Boolean(cfg.value?.app.notify_bro ?? true)) {
+          openInfo('运行结束', userStopped.value ? '任务已停止。' : '本次任务已执行完毕，详见日志面板。')
+        }
+      } else if (s.running) {
+        statusText.value = '运行中...'
+      }
     }),
     window.msApi.onPointsThreshold((hit) => openInfo('🎉 积分达标', `${hit.message}\n\n点击「积分兑换」按钮前往兑换页面`))
   )
@@ -190,11 +201,13 @@ function onAccountChange(id: string): void {
 }
 
 async function onStartTasks(): Promise<void> {
+  userStopped.value = false
   const r = await window.msApi.startTasks()
   if (!r.ok) openInfo('提示', r.message)
 }
 
 async function onStopTasks(): Promise<void> {
+  userStopped.value = true
   await window.msApi.stopTasks()
 }
 
