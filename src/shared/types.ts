@@ -116,5 +116,7 @@ export interface MsApi {
   openRedeem(): Promise<void>
   onLog(cb: (line: string) => void): () => void
   onAuthProgress(cb: (message: string) => void): () => void
+  onAuthDone(cb: (result: { ok: boolean; message: string }) => void): () => void
   onTaskStatus(cb: (status: TaskRunStatus) => void): () => void
+  onPointsThreshold(cb: (hit: { balance: number; threshold: number; message: string }) => void): () => void
 }
