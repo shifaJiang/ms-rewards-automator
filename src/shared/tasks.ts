@@ -31,12 +31,6 @@ export function reHasResults(html: string): boolean {
   return /b_results|b_algo/i.test(html)
 }
 
-interface ReadProgress {
-  progress: number
-  max: number
-  offerId?: string
-}
-
 export class TaskManager {
   stopEvent = false
   running = false
@@ -56,7 +50,7 @@ export class TaskManager {
   private readonly cfg: Config
   private readonly log: Logger
   private readonly auth: AuthManager
-  private readonly api: RewardsAPI
+  readonly api: RewardsAPI
   private readonly session: BrowserSession
   private readonly notifier: Notifier
 

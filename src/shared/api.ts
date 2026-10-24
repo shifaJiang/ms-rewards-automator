@@ -203,7 +203,8 @@ export class RewardsAPI {
   }
 
   // ================= 网页接口（需会话 Cookie） =================
-  private webHeaders(referer = REWARDS_ROOT, ua = UA_PC): Record<string, string> {
+  /** 网页请求头（referer/UA/Cookie 装配）；供任务层复用。 */
+  webHeaders(referer = REWARDS_ROOT, ua = UA_PC): Record<string, string> {
     return {
       'user-agent': ua,
       referer,
@@ -1000,8 +1001,8 @@ export class RewardsAPI {
     const known = new Set(['callServer', 'findSourceMapURL', 'encodeFormAction', 'default'])
     const hexId = '[a-f0-9]{40,64}'
     const patterns: RegExp[] = [
-      new RegExp(`createServerReference\\s*\\)?\\s*\\(\\s*"(${hexId})"([\\s\\S]{0,800}?)\\)`, 's'),
-      new RegExp(`registerServerReference\\s*\\)?\\s*\\([^,]+,\\s*"(${hexId})"([\\s\\S]{0,800}?)\\)`, 's')
+      new RegExp(`createServerReference\\s*\\)?\\s*\\(\\s*"(${hexId})"([\\s\\S]{0,800}?)\\)`, 'gs'),
+      new RegExp(`registerServerReference\\s*\\)?\\s*\\([^,]+,\\s*"(${hexId})"([\\s\\S]{0,800}?)\\)`, 'gs')
     ]
     const strLit = /"([A-Za-z_$][\w$]*)"/g
     for (const pat of patterns) {

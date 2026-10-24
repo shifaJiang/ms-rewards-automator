@@ -111,8 +111,8 @@ export class BrowserSession {
         headless: false,
         viewport: { width: 1100, height: 780 }
       })
-      const page = context.newPage()
-      await page.goto('https://cn.bing.com/', { timeout: 60000 })
+      const page = await context.newPage()
+      await page.goto('https://cn.bing.com/', { timeout: timeoutMs })
       await page.waitForTimeout(4000)
       const cookies = (await context.cookies(COOKIE_DOMAINS)) as unknown as CookieRecord[]
       // 附带一个页面 JS 探测：判断是否已登录（出现用户菜单/头像）
@@ -121,7 +121,7 @@ export class BrowserSession {
         const probe = await page.evaluate(
           "() => document.body ? document.body.innerText.slice(0, 2000) : ''"
         )
-        loggedIn = ['签到', 'Rewards', 'Points', '积分'].some((k) => probe.includes(k))
+        loggedIn = ['签到', 'Rewards', 'Points', '积分'].some((k) => String(probe ?? '').includes(k))
       } catch {
         // 忽略
       }
@@ -149,7 +149,7 @@ export class BrowserSession {
         channel: 'msedge',
         headless: true
       })
-      const page = context.newPage()
+      const page = await context.newPage()
       await page.goto(url, { timeout: timeoutMs })
       const result = await page.evaluate(script)
       await context.close().catch(() => undefined)

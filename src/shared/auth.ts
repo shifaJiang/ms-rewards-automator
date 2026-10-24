@@ -174,7 +174,7 @@ export class AuthManager {
       viewport: { width: 1100, height: 780 }
     })
     try {
-      const page = context.newPage()
+      const page = await context.newPage()
       await page.goto(AUTH_URL)
       // 等待跳转到 oauth20_desktop.srf 且带 code 参数
       await page.waitForURL(/oauth20_desktop\.srf.*[?&]code=/, { timeout: timeoutMs })

@@ -1,4 +1,4 @@
-/** 日志模块：文件日志 + 回调（GUI 实时显示）双通道（移植自 rewards/logger.py） */
+/** 日志模块：文件日志 + 回调（GUI 实时显示）双通道（移植自 rewards/logger.py）。 */
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -6,20 +6,19 @@ import { nowHMS } from './utils'
 
 export type LogCallback = (line: string) => void
 
-/** 线程安全日志器（主进程单线程；每条日志同时写入文件与回调）。 */
+/** 日志器：每条日志同步写入文件与回调（主进程单线程，写量低，采用同步追加保证落盘）。 */
 export class Logger {
   private callback: LogCallback | null = null
-  private file: fs.WriteStream | null = null
+  private filePath: string | null = null
 
   constructor(logDir = '', callback: LogCallback | null = null) {
     this.callback = callback
     if (logDir) {
       try {
         fs.mkdirSync(logDir, { recursive: true })
-        const filePath = path.join(logDir, 'rewards.log')
-        this.file = fs.createWriteStream(filePath, { flags: 'a', encoding: 'utf-8' })
+        this.filePath = path.join(logDir, 'rewards.log')
       } catch {
-        this.file = null
+        this.filePath = null
       }
     }
   }
@@ -29,9 +28,9 @@ export class Logger {
   }
 
   private write(line: string): void {
-    if (this.file) {
+    if (this.filePath) {
       try {
-        this.file.write(line + '\n')
+        fs.appendFileSync(this.filePath, line + '\n', 'utf-8')
       } catch {
         // 写入失败静默
       }
@@ -75,13 +74,7 @@ export class Logger {
   }
 
   close(): void {
-    if (this.file) {
-      try {
-        this.file.end()
-      } catch {
-        // 忽略
-      }
-      this.file = null
-    }
+    // 同步追加模式无需资源释放；保留接口以兼容调用方
+    this.callback = null
   }
 }

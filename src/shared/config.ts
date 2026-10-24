@@ -5,7 +5,7 @@ import path from 'node:path'
 import { nowUnix } from './utils'
 import type { AccountInfo, AppConfig } from './types'
 
-/** 配置默认值（与原版 config.py DEFAULTS 一致） */
+/** 配置默认值（与原版 config.py DEFAULTS + 首次保存补齐的默认一致） */
 function defaults(): AppConfig {
   return {
     app: {
@@ -13,7 +13,14 @@ function defaults(): AppConfig {
       lock: true, // 锁定国区（非大陆 IP 自动停止）
       span: 30, // 搜索间隔（秒）
       api_mode: 'offline', // 搜索词接口：offline / hot 接口名
-      notify_bro: true // 桌面通知
+      notify_bro: true, // 桌面通知
+      theme: 'system',
+      accent: 'blue',
+      search_min: 15,
+      search_max: 45,
+      read_min: 3,
+      read_max: 8,
+      points_threshold: 19305
     },
     tasks: {
       sign: true, // 每日签入
@@ -56,13 +63,14 @@ export class Config {
         const base = defaults()
         // 逐层合并默认值，保证新增字段有默认
         for (const section of Object.keys(base) as (keyof AppConfig)[]) {
-          const def = base[section]
+          const def = base[section] as Record<string, unknown>
           const cur = loaded[section]
           if (cur === undefined || cur === null) {
             // 保持默认值结构（account/runtime 用深拷贝语义重建）
-            loaded[section] = (section === 'app' || section === 'tasks' || section === 'notice')
-              ? { ...def }
-              : JSON.parse(JSON.stringify(def))
+            loaded[section] =
+              section === 'app' || section === 'tasks' || section === 'notice'
+                ? ({ ...def } as never)
+                : (JSON.parse(JSON.stringify(def)) as never)
           } else if (typeof def === 'object' && typeof cur === 'object') {
             loaded[section] = { ...def, ...cur } as never
           }
@@ -100,7 +108,7 @@ export class Config {
     if (sec && typeof sec === 'object') {
       ;(sec as Record<string, unknown>)[key] = value
     } else {
-      ;(this.data as Record<string, unknown>)[section] = { [key]: value }
+      ;(this.data as unknown as Record<string, unknown>)[section] = { [key]: value }
     }
     this.save()
   }
@@ -108,7 +116,7 @@ export class Config {
   section<T = Record<string, unknown>>(name: string): T {
     const sec = this.data[name as keyof AppConfig]
     if (sec === undefined) {
-      this.data[name as keyof AppConfig] = {} as never
+      ;(this.data as unknown as Record<string, unknown>)[name] = {}
       return {} as T
     }
     return sec as T
