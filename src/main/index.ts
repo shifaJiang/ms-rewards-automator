@@ -52,6 +52,33 @@ if (!gotLock) {
 
     win.once('ready-to-show', () => win.show())
 
+    // 冒烟测试模式：验证 preload 桥接 / IPC / nodeIntegration 关闭
+    if (process.env['SMOKE_TEST'] === '1') {
+      win.webContents.once('did-finish-load', () => {
+        void win.webContents
+          .executeJavaScript(
+            `(async () => {
+              const info = await window.msApi.getAppInfo()
+              return {
+                bridge: typeof window.msApi,
+                name: info.name,
+                version: info.version,
+                nodeIntegration: typeof require,
+                processType: typeof process
+              }
+            })()`
+          )
+          .then((probe) => {
+            console.log('SMOKE_RESULT ' + JSON.stringify(probe))
+            console.log('SMOKE_READY')
+          })
+          .catch((err) => console.log('SMOKE_ERROR ' + String(err?.message ?? err)))
+          .finally(() => {
+            setTimeout(() => app.quit(), 1200)
+          })
+      })
+    }
+
     // 开发模式加载 Vite Dev Server；生产加载打包后的 HTML
     const devUrl = process.env['ELECTRON_RENDERER_URL']
     if (devUrl) {
