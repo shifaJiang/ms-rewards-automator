@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Config } from './config'
 import type { Logger } from './logger'
-import { AUTH_URL_FORCE_LOGIN, CLIENT_ID, REDIRECT_URI, SCOPE, TOKEN_URL } from './constants'
+import { AUTH_URL_SELECT_ACCOUNT, CLIENT_ID, REDIRECT_URI, SCOPE, TOKEN_URL } from './constants'
 import { formEncode, HttpSession } from './http'
 import { nowUnix, unquote } from './utils'
 import type { AccountInfo } from './types'
@@ -169,8 +169,8 @@ export class AuthManager {
       }
     }
 
-    note('正在打开 Edge 授权窗口，请在弹出的浏览器中登录【新的】微软账号（不要选择已授权的账号）...')
-    // 清理该账号 profile 中可能残留的登录态（上次中断/失败），保证本次从全新登录页开始
+    note('正在打开 Edge 授权窗口：请点击「使用其他账户」，输入要添加的新账号邮箱和密码登录（不要直接选默认账户）...')
+    // 清理该账号 profile 中可能残留的登录态（上次中断/失败），保证本次从全新选择页开始
     try {
       for (const f of ['Cookies', 'Login Data', 'Login Data For Account', 'Default/Cookies', 'Default/Login Data']) {
         const p = path.join(profileDir, f)
@@ -186,8 +186,9 @@ export class AuthManager {
     })
     try {
       const page = await context.newPage()
-      // 强制登录页：即使浏览器内存在登录态也必须重新输入账号，避免授权到旧账号
-      await page.goto(AUTH_URL_FORCE_LOGIN)
+      // 「选择帐户」页：显示已登录账户 + 「使用其他账户」入口。
+      // 不用 prompt=login —— 本机 Windows Hello 会优先弹出设备验证，用户无法切换到新账号。
+      await page.goto(AUTH_URL_SELECT_ACCOUNT)
       // 等待跳转到 oauth20_desktop.srf 且带 code 参数
       await page.waitForURL(/oauth20_desktop\.srf.*[?&]code=/, { timeout: timeoutMs })
       const code = AuthManager.extractAuthCode(page.url())

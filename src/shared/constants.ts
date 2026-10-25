@@ -9,8 +9,9 @@ export const SCOPE = 'service::prod.rewardsplatform.microsoft.com::MBI_SSL'
 export const REDIRECT_URI = 'https://login.live.com/oauth20_desktop.srf'
 export const AUTH_URL =
   `https://login.live.com/oauth20_authorize.srf?client_id=${CLIENT_ID}&response_type=code&scope=${SCOPE}&redirect_uri=${REDIRECT_URI}`
-/** 添加账号专用：强制显示登录页，避免沿用浏览器中已存在的登录态导致授权到旧账号。 */
-export const AUTH_URL_FORCE_LOGIN = `${AUTH_URL}&prompt=login`
+/** 添加账号专用：显示「选择帐户」页（含默认账户与「使用其他账户」入口）。
+ *  不可用 prompt=login：本机存在 Windows Hello 时会优先弹设备验证，导致无法切换账号。 */
+export const AUTH_URL_SELECT_ACCOUNT = `${AUTH_URL}&prompt=select_account`
 export const TOKEN_URL = 'https://login.live.com/oauth20_token.srf'
 
 // ---- 请求地址 ----

@@ -173,7 +173,7 @@ function onAccentChange(value: string): void {
 async function onAddAccount(): Promise<void> {
   openPrompt(
     '添加微软账号',
-    '请输入该账号的【微软邮箱】，用于校验登录身份（必填，例如 newaccount@outlook.com）:\n弹窗打开后请务必点「使用其他账户」登录该邮箱，否则会默认登录电脑上的微软账户。',
+    '请输入该账号的【微软邮箱】，用于校验登录身份（必填，例如 newaccount@outlook.com）:\n弹窗打开后请点击「使用其他账户」，用该邮箱登录（不要直接选默认账户）。',
     async (name) => {
       const r = await window.msApi.addAccount(name)
       if (!r.ok) openInfo('添加失败', r.message)
