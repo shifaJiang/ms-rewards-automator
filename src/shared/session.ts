@@ -220,7 +220,8 @@ export class BrowserSession {
 `
     try {
       await page.goto(`https://${host}/`, { timeout: 45000 })
-      const result = await page.evaluate(script)
+      const raw = await page.evaluate(script)
+      const result = raw === null || raw === undefined ? '' : String(raw)
       // 页面内请求会刷新/轮换登录 Cookie，回写文件保持会话持久（下次任务/切换账号仍有效）
       try {
         const cookies = (await context.cookies(COOKIE_DOMAINS)) as unknown as CookieRecord[]
@@ -228,7 +229,6 @@ export class BrowserSession {
       } catch {
         // 忽略回写失败
       }
-      if (result === null) return false
       // 会话未登录时上报响应含 IsAuthenticated:false
       if (result.includes('IsAuthenticated')) {
         const after = result.split('IsAuthenticated')[1]?.slice(0, 80) ?? ''
