@@ -5,6 +5,7 @@ import type { PointsInfo } from '@shared/types'
 const props = defineProps<{
   points: PointsInfo | null
   threshold: number
+  running: boolean
 }>()
 
 const emit = defineEmits<{
@@ -82,6 +83,7 @@ function fmt(v: number | null | undefined): string {
       />
       <span class="hint">达到后每天提醒一次</span>
     </div>
+    <div v-if="running" class="auto-refresh-hint">⏳ 任务运行中，积分总览每 60 秒自动刷新</div>
   </div>
 </template>
 
@@ -129,5 +131,10 @@ function fmt(v: number | null | undefined): string {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.auto-refresh-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--accent);
 }
 </style>

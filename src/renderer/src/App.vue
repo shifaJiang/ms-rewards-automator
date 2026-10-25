@@ -78,15 +78,19 @@ function subscribeAll(): void {
     window.msApi.onTaskStatus((s: TaskRunStatus) => {
       const wasRunning = taskRunning.value
       taskRunning.value = s.running
-      if (wasRunning && !s.running) {
-        // 原版语义：运行结束 / 已停止，并自动刷新积分总览
-        statusText.value = userStopped.value ? '已停止' : '运行结束'
-        void refreshPoints()
-        if (Boolean(cfg.value?.app.notify_bro ?? true)) {
-          openInfo('运行结束', userStopped.value ? '任务已停止。' : '本次任务已执行完毕，详见日志面板。')
-        }
-      } else if (s.running) {
+      if (s.running) {
         statusText.value = '运行中...'
+        startPointsPolling()
+      } else {
+        stopPointsPolling()
+        if (wasRunning) {
+          // 原版语义：运行结束 / 已停止，并自动刷新积分总览
+          statusText.value = userStopped.value ? '已停止' : '运行结束'
+          void refreshPoints()
+          if (Boolean(cfg.value?.app.notify_bro ?? true)) {
+            openInfo('运行结束', userStopped.value ? '任务已停止。' : '本次任务已执行完毕，详见日志面板。')
+          }
+        }
       }
     }),
     window.msApi.onPointsThreshold((hit) => openInfo('🎉 积分达标', `${hit.message}\n\n点击「积分兑换」按钮前往兑换页面`))
@@ -132,7 +136,32 @@ async function refreshAccounts(): Promise<void> {
 }
 
 async function refreshPoints(): Promise<void> {
-  points.value = await window.msApi.refreshPoints()
+  if (pointsRefreshing) return
+  pointsRefreshing = true
+  try {
+    points.value = await window.msApi.refreshPoints()
+  } finally {
+    pointsRefreshing = false
+  }
+}
+
+// ---------- 运行中节流刷新积分总览（每 60 秒，任务运行期间启用） ----------
+const POINTS_POLL_MS = 60000
+let pointsTimer: ReturnType<typeof setInterval> | null = null
+let pointsRefreshing = false
+
+function startPointsPolling(): void {
+  stopPointsPolling()
+  pointsTimer = setInterval(() => {
+    void refreshPoints()
+  }, POINTS_POLL_MS)
+}
+
+function stopPointsPolling(): void {
+  if (pointsTimer !== null) {
+    clearInterval(pointsTimer)
+    pointsTimer = null
+  }
 }
 
 async function refreshAll(): Promise<void> {
@@ -151,6 +180,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  stopPointsPolling()
   for (const off of unsubscribers) off()
 })
 
@@ -295,6 +325,7 @@ function onNoticeSaved(key: string, value: string): void {
         <PointsCard
           :points="points"
           :threshold="Number(cfg?.app.points_threshold ?? 19305)"
+          :running="taskRunning"
           @refresh="refreshPoints"
           @redeem="onOpenRedeem"
           @threshold-saved="onThresholdSaved"

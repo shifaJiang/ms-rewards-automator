@@ -475,6 +475,8 @@ export class TaskManager {
       sMax = t
     }
     const used = new Set<string>()
+    // 连续被拒计数：微软反作弊偶尔拒收自动搜索上报，先换词重试 1 次再结束，避免单次拒收就提前结束
+    let rejectStreak = 0
     for (let i = 0; i < limit; i++) {
       if (this.stopEvent) return
       if (this.pc401) {
@@ -496,10 +498,18 @@ export class TaskManager {
       if (reHasResults(html)) {
         if (await this.reportSearch(query)) {
           cur++
+          rejectStreak = 0
           await this.notifyHalfIfNeeded({ progress: cur, max: maxv })
         } else {
-          this.logRaw('🟡', `搜索上报未被接受（第 ${i + 1}/${limit} 次），本轮提前结束`)
-          break
+          rejectStreak++
+          this.logRaw('🟡', `搜索上报未被接受（第 ${i + 1}/${limit} 次，连续 ${rejectStreak} 次）`)
+          if (rejectStreak >= 2) {
+            this.logRaw('🟡', '连续 2 次上报未被接受，本轮提前结束（避免触发风控）')
+            break
+          }
+          // 换词重试前稍作停顿，降低被服务端拒收的概率
+          await this.delay(randInt(8000, 15000))
+          continue
         }
       } else {
         this.logRaw('🟡', '搜索页无结果内容，本次不计入进度')
