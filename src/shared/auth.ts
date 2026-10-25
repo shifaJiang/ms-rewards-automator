@@ -220,3 +220,24 @@ export class AuthManager {
     }
   }
 }
+
+/** 从授权后导出的 Cookie 中提取实际登录的微软邮箱。
+ *
+ * MSPPre 的 value 为 URL 编码格式 `邮箱%7C会话标识%7C%7C`（也可能未编码 `邮箱|hex||`）。
+ * 必须【先整体解码、再按 | 分段】取第一段；顺序颠倒会把 `|hex||` 后缀带进邮箱导致校验失败。
+ */
+export function extractLoggedEmail(
+  cookies: ReadonlyArray<{ name: string; domain: string; value: string }>
+): string {
+  const msp = cookies.find((c) => c.name === 'MSPPre' && c.domain.includes('live.com'))
+  if (!msp) return ''
+  const raw = msp.value
+  let decoded = raw
+  try {
+    decoded = decodeURIComponent(raw)
+  } catch {
+    // 非编码格式直接使用
+  }
+  const first = (decoded.split('|')[0] ?? '').trim()
+  return first.includes('@') ? first : ''
+}

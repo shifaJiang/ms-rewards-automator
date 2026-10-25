@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { AppRuntime, broadcast } from './runtime'
 import { COOKIE_DOMAINS, BrowserSession } from '@shared/session'
-import { AuthManager } from '@shared/auth'
+import { AuthManager, extractLoggedEmail } from '@shared/auth'
 import type { AccountInfo, AppConfig, PointsInfo, TaskRunStatus } from '@shared/types'
 
 const ACCOUNT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
@@ -219,8 +219,7 @@ async function runAuthorizeFlow(rt: AppRuntime, account: AccountInfo): Promise<v
     }
     progress(`已保存登录会话 Cookie ${cookies.length} 项`)
     // 通过 MSPPre Cookie 校验实际登录的账号邮箱，防止「沿用旧登录态导致新账号拿到旧账号 Token」
-    const msp = cookies.find((c) => c.name === 'MSPPre' && c.domain.includes('live.com'))
-    const loggedEmail = msp?.value ? decodeURIComponent(msp.value.split('|')[0] ?? '').trim() : ''
+    const loggedEmail = extractLoggedEmail(cookies)
     if (loggedEmail.includes('@')) {
       const dup = rt.cfg.listAccounts().find((a) => a.id !== account.id && a.name === loggedEmail)
       if (dup) {
