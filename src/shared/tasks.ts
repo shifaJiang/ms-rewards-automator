@@ -491,43 +491,42 @@ export class TaskManager {
       if (!query) continue
       used.add(query)
       this.logRaw('🔍', `[PC] 搜索 ${i + 1}/${limit}: ${query}`)
-      const html = await this.searchPage(query)
-      if (reHasResults(html)) {
-        let accepted = await this.reportSearch(query)
-        // 无头上报被拒：会话判定失败（IsAuthenticated:false 等）时，
-        // 自动切换到浏览器页面内上报（cookie 域与请求域天然匹配，与油猴脚本同机制）
-        if (!accepted) {
-          this.logRaw('🟡', `无头上报被拒（第 ${i + 1}/${limit} 次），切换到浏览器页面内上报...`)
-          const viaPage = await this.session.searchViaPage(query)
-          if (viaPage) {
-            accepted = true
-            this.pc401 = false
-            this.logRaw('🟢', '浏览器页面内上报成功，会话已恢复')
-          }
-        }
-        if (accepted) {
-          cur++
-          rejectStreak = 0
-          await this.notifyHalfIfNeeded({ progress: cur, max: maxv })
-        } else {
-          if (this.pc401) {
-            this.notifyError(
-              'loginExpired',
-              '网页会话未登录（IsAuthenticated:false），搜索不会计分。请在「账号管理」中点击「重新登录 Bing」同步会话'
-            )
-          }
-          rejectStreak++
-          this.logRaw('🟡', `搜索上报未被接受（第 ${i + 1}/${limit} 次，连续 ${rejectStreak} 次）`)
-          if (rejectStreak >= 2) {
-            this.logRaw('🟡', '连续 2 次上报未被接受，本轮提前结束（避免触发风控）')
-            break
-          }
-          // 换词重试前稍作停顿，降低被服务端拒收的概率
-          await this.delay(randInt(8000, 15000))
-          continue
-        }
+      let accepted = false
+      // 主路径：浏览器页面内搜索 + 上报（cookie 域与请求域天然匹配，与油猴脚本同机制，实测稳定）
+      accepted = await this.session.searchViaPage(query)
+      if (accepted) {
+        this.pc401 = false
       } else {
-        this.logRaw('🟡', '搜索页无结果内容，本次不计入进度')
+        // 兜底：无头 HTTP 搜索 + 上报（页面内环境不可用时）
+        this.logRaw('🟡', `页面内上报被拒（第 ${i + 1}/${limit} 次），切换到无头上报...`)
+        const html = await this.searchPage(query)
+        if (reHasResults(html)) {
+          accepted = await this.reportSearch(query)
+          if (accepted) this.pc401 = false
+        } else {
+          this.logRaw('🟡', '搜索页无结果内容，本次不计入进度')
+        }
+      }
+      if (accepted) {
+        cur++
+        rejectStreak = 0
+        await this.notifyHalfIfNeeded({ progress: cur, max: maxv })
+      } else {
+        if (this.pc401) {
+          this.notifyError(
+            'loginExpired',
+            '网页会话未登录（IsAuthenticated:false），搜索不会计分。请在「账号管理」中点击「重新登录 Bing」同步会话'
+          )
+        }
+        rejectStreak++
+        this.logRaw('🟡', `搜索上报未被接受（第 ${i + 1}/${limit} 次，连续 ${rejectStreak} 次）`)
+        if (rejectStreak >= 2) {
+          this.logRaw('🟡', '连续 2 次上报未被接受，本轮提前结束（避免触发风控）')
+          break
+        }
+        // 换词重试前稍作停顿，降低被服务端拒收的概率
+        await this.delay(randInt(8000, 15000))
+        continue
       }
       const wait = randInt(sMin * 1000, sMax * 1000)
       this.logRaw('⏳', `等待 ${Math.round(wait / 1000)} 秒（区间 ${sMin}~${sMax} 秒随机）`)
