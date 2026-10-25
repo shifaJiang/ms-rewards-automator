@@ -403,9 +403,11 @@ function onNoticeSaved(key: string, value: string): void {
   min-height: 0;
 }
 .settings {
-  width: 360px;
+  /* 导航栏（左侧设置区）：vw 自适应并加宽，窗口拉伸时按视口比例缩放 */
+  width: clamp(380px, 38vw, 560px);
   overflow-y: auto;
   padding-right: 2px;
+  flex-shrink: 0;
 }
 
 .footer {
