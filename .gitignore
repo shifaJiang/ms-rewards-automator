@@ -24,3 +24,9 @@ coverage/
 # 系统文件
 Thumbs.db
 .DS_Store
+
+# 打包镜像与验证临时文件（不入库）
+.binaries-mirror/
+.portable-data-test/
+.smoke-*.ps1
+
