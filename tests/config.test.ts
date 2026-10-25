@@ -39,8 +39,7 @@ describe('Config', () => {
     expect(d.get('notice', 'bark', '')).toBe('ABC123')
   })
 
-  it('兼容旧版格式：缺少新字段时自动补默认', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msr-cfg-'))
+  it('兼容旧版格式：缺少新字段时自动补默认', () => {    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msr-cfg-'))
     const p = path.join(dir, 'data', 'config.json')
     fs.mkdirSync(path.dirname(p), { recursive: true })
     // 模拟原版早期 config.json（无 theme/accent 等新字段）
@@ -61,6 +60,37 @@ describe('Config', () => {
     expect(c.get('app', 'theme', 'system')).toBe('system') // 默认补齐
     expect(c.get('app', 'points_threshold', 0)).toBe(19305)
     expect(c.get('notice', 'wework', '')).toBe('K1')
+  })
+
+  it('回归：含 accounts 数组的配置重载后仍是数组（防白屏缺陷）', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msr-cfg-'))
+    const p = path.join(dir, 'data', 'config.json')
+    fs.mkdirSync(path.dirname(p), { recursive: true })
+    // 真实用户配置形态：accounts 为元素数组（原版 dict 迁移后的数组格式）
+    fs.writeFileSync(
+      p,
+      JSON.stringify({
+        app: { keep: true, lock: true, span: 30, api_mode: 'offline', notify_bro: true },
+        tasks: { sign: true, read: true, promos: true, quiz: true, search: true },
+        notice: { wework: '', dingding: '', feishu: '', pushme: '', bark: '' },
+        accounts: [{ id: 'acc_38096a126df7', name: 'a3025363852@outlook.com', refresh_token: 'TK', token_time: 0, created: 0 }],
+        current_account: 'acc_38096a126df7',
+        runtime: {}
+      }),
+      'utf-8'
+    )
+    const c = new Config(p)
+    const list = c.listAccounts()
+    expect(Array.isArray(list)).toBe(true)
+    expect(list).toHaveLength(1)
+    expect(list[0]?.id).toBe('acc_38096a126df7')
+    expect(c.currentAccount()?.name).toBe('a3025363852@outlook.com')
+    // 空数组同样保持数组形态
+    const p2 = path.join(dir, 'data2', 'config.json')
+    fs.mkdirSync(path.dirname(p2), { recursive: true })
+    fs.writeFileSync(p2, JSON.stringify({ accounts: [] }), 'utf-8')
+    const c2 = new Config(p2)
+    expect(Array.isArray(c2.listAccounts())).toBe(true)
   })
 
   it('账号增删改与切换', () => {

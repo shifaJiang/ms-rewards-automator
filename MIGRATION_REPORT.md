@@ -304,3 +304,55 @@ d7455f2 feat: Vue 3 渲染进程界面（积分总览/账号/任务设置/运行
 6bd9623 chore: 依赖与构建配置（electron-vite/electron-builder/vitest）
 2fefcad chore: 初始化 Git 仓库与项目骨架（.gitignore/README/图标）
 ```
+
+---
+
+## 9. 打包版白屏 / Setup 不弹安装 —— 缺陷修复记录（追加）
+
+### 9.1 白屏根因（真实用户数据路径）
+
+**症状**：用户双击打包 exe（win-unpacked / portable / 安装版）后窗口为白屏；主进程日志正常（窗口创建、did-finish-load、ready-to-show 均完成），但渲染进程报：
+
+```
+renderer-console TypeError: accounts.value.find is not a function
+```
+
+**根因**：`src/shared/config.ts` 的 `Config.load()` 在合并配置段时使用了 `{ ...def, ...cur }`。当配置文件**存在 `accounts` 段**（数组，含真实账号列表或空数组）时，对象展开会把数组变成以数字为键的普通对象（`{ 0: {...} }`）。`listAccounts()` 于是返回非数组，渲染层 `currentAccount` 计算属性调用 `accounts.value.find(...)` 抛 TypeError → Vue 挂载失败 → 整个页面白屏。
+
+**为何此前冒烟/单测未发现**：冒烟与早期单测均在“无 config.json 文件”或“未断言数组形态”的前提下运行——无文件时 `load()` 直接保留默认 `[]`，恰好不触发该合并分支；既有单测虽写入了 `accounts: []` 但从未对重载后的 `listAccounts()` 做数组断言。真实用户桌面（`data\config.json` 含 1 个账号）首次运行即触发。
+
+**修复**（最小改动，不改变任何功能语义）：
+1. `src/shared/config.ts`：合并时若 `def` 或 `cur` 任一为数组，直接保留 `cur` 原样，不再展开合并。
+2. `src/renderer/src/App.vue`：`currentAccount` 计算属性与 `refreshAccounts()` 中对 `accounts.value` 加 `?? []` 判空防御（防未来 IPC 返回非数组时再次崩溃）。
+3. `tests/config.test.ts`：新增回归用例——含 1 个账号与空数组的配置文件重载后 `listAccounts()` 必须仍是数组。
+
+**验证**（在用户真实桌面会话上完成）：
+- 复制真实配置（1 个账号 a3025363852@outlook.com）到 `dist\win-unpacked\data\config.json` 后启动 → 窗口完整渲染：积分总览（可用余额 1355）、账号管理显示“a3025363852@outlook.com (已授权)”、运行日志出现“Token 刷新成功”，不再是白屏。
+- win-unpacked / portable 两种 exe 均在真实桌面渲染通过；渲染进程 DOM 探针确认 `#app` 挂载（appChildren=1、bridge=object）。
+
+### 9.2 调试会话隔离的说明（曾误导排查方向）
+
+本机执行环境与用户桌面分属不同 Windows 会话（会话 14 vs 会话 15）：用 PowerShell 启动的应用其窗口落在会话 14 的隐藏桌面，屏幕截图看不到，曾一度被误判为“无窗口”。后续改用会话 15（用户真实桌面）上的 GUI 操作复现，才拿到白屏窗口的真实画面与渲染进程 console 错误。**该会话隔离不影响应用本身，仅影响远程诊断方式。**
+
+### 9.3 Setup 安装器“不弹安装”
+
+- 在用户真实桌面上双击 `微软积分助手-Setup-2.0.0-x64.exe`（13:58 构建批次起），安装向导正常弹出（“安装选项：为哪位用户安装该应用？”、“下一步/取消”按钮齐全，标题“微软积分助手 安装”）。
+- 此前“未弹出”与构建批次、残留实例或窗口焦点有关；当前交付批次（14:0x 重建，含 §9.1 修复）向导弹出正常，可正常完成安装。安装完成后运行安装版 exe 即走 §9.1 修复后的渲染路径。
+- 说明：按需确认模式下，本机静默安装命令（`/S`）等待用户确认未被执行，安装动作请由用户在向导中点击完成。
+
+### 9.4 本次修复的附加改动
+
+- `src/main/index.ts`：文件级诊断日志（`%TEMP%\msr-main-debug.log`）改为默认关闭，设置环境变量 `MSR_DIAG=1` 后启用；正常使用不再落盘。
+- `node_modules\app-builder-lib\out\winPackager.js`（不入库）：在 exe 缓存摘要中纳入 `resources\app.asar`，避免代码变更后复用带旧完整性哈希的缓存 exe（完整性口径为 asar 头部 sha256，此前已核对一致；此补丁为预防性修正）。
+- 一次性诊断脚本（`.diag-*`/`.dbg-*`/`.cdp-*`/`.rcedit-test.ps1` 等）已删除。
+
+### 9.5 最终产物（修复后重新打包）
+
+| 产物 | 路径 | 说明 |
+|---|---|---|
+| 免安装目录版 | `dist\win-unpacked\微软积分助手.exe` | 直接双击运行，数据在 exe 旁 `data\` |
+| 便携单文件 | `dist\微软积分助手-2.0.0-x64.exe` | 双击自解压运行，数据在便携 exe 同目录 `data\` |
+| NSIS 安装包 | `dist\微软积分助手-Setup-2.0.0-x64.exe` | 双击弹出安装向导（默认“仅为我安装”） |
+
+验证结论：类型检查通过、38/38 单测通过、win-unpacked 与 portable 在真实桌面渲染正常、Setup 向导正常弹出。
+

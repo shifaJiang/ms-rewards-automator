@@ -19,7 +19,7 @@ const appInfo = ref<AppInfo | null>(null)
 const cfg = ref<AppConfig | null>(null)
 const accounts = ref<AccountInfo[]>([])
 const currentAccount = computed(() =>
-  cfg.value ? accounts.value.find((a) => a.id === cfg.value?.current_account) : undefined
+  cfg.value ? (accounts.value ?? []).find((a) => a.id === cfg.value?.current_account) : undefined
 )
 const points = ref<PointsInfo | null>(null)
 const taskRunning = ref(false)
@@ -125,7 +125,7 @@ function applyTheme(theme: string, accent: string): void {
 async function refreshAccounts(): Promise<void> {
   accounts.value = await window.msApi.listAccounts()
   const cur = cfg.value?.current_account ?? ''
-  const acc = accounts.value.find((a) => a.id === cur)
+  const acc = (accounts.value ?? []).find((a) => a.id === cur)
   statusText.value = acc
     ? `当前账号：${acc.name}（${acc.refresh_token ? '已授权' : '未授权'}）`
     : '未添加账号，请先添加'

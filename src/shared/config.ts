@@ -72,7 +72,14 @@ export class Config {
                 ? ({ ...def } as never)
                 : (JSON.parse(JSON.stringify(def)) as never)
           } else if (typeof def === 'object' && typeof cur === 'object') {
-            loaded[section] = { ...def, ...cur } as never
+            // 数组段（accounts 等）不做展开合并：`{ ...def, ...cur }` 会把数组变成
+            // 以数字为键的普通对象，导致 listAccounts() 返回非数组，渲染端
+            // accounts.value.find(...) 抛 TypeError → Vue 挂载失败 → 白屏。
+            if (Array.isArray(def) || Array.isArray(cur)) {
+              loaded[section] = cur as never
+            } else {
+              loaded[section] = { ...def, ...cur } as never
+            }
           }
         }
         this.data = loaded as AppConfig
