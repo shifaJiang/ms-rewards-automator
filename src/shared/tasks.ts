@@ -524,6 +524,7 @@ export class TaskManager {
   }
 
   async doStreak(): Promise<void> {
+    if (!this.cfg.get<boolean>('tasks', 'promos', true)) return
     this.logRaw('📅', '开始检测连签任务...')
     const html = await this.api.xhrSafe(
       'GET',
@@ -560,6 +561,7 @@ export class TaskManager {
   }
 
   async doDailySet(): Promise<void> {
+    if (!this.cfg.get<boolean>('tasks', 'promos', true)) return
     const today = this.today()
     const processed: string[] = []
     for (const x of (this.cfg.runtime('daily_set_processed', []) ?? []) as Array<{ date?: number; offerId?: string }>) {
@@ -603,6 +605,7 @@ export class TaskManager {
   }
 
   async doClaimPoints(): Promise<void> {
+    if (!this.cfg.get<boolean>('tasks', 'promos', true)) return
     try {
       const stats = await this.api.getServerStats()
       const amount = stats.claimable
@@ -729,6 +732,13 @@ export class TaskManager {
       this.loadState()
       const startBalance = await this.api.getBalance()
       this.logRaw('📊', `初始积分: ${startBalance ?? '—'}`)
+      // 记录今日初始余额，供积分总览「今日获得」兜底计算（跨天重置）
+      if (this.cfg.runtime<number>('day_start_date', 0) !== this.today()) {
+        if (startBalance !== null) {
+          this.cfg.setRuntime('day_start_balance', startBalance)
+          this.cfg.setRuntime('day_start_date', this.today())
+        }
+      }
       if (!(await this.checkRegion())) return
       const account = this.cfg.currentAccount()
       if (!account) {
@@ -765,7 +775,11 @@ export class TaskManager {
         let fail = 0
         for (const card of newCards) {
           if (this.stopEvent) break
-          if (card.kind === 'quiz' && !this.cfg.get<boolean>('tasks', 'quiz', true)) continue
+          if (card.kind === 'quiz') {
+            if (!this.cfg.get<boolean>('tasks', 'quiz', true)) continue
+          } else if (!this.cfg.get<boolean>('tasks', 'promos', true)) {
+            continue
+          }
           this.logRaw('  ', `[${KIND_TEXT[card.kind] ?? card.kind}] ${card.title} +${card.points}p（${card.offerId}）`)
           await this.randomDelay(3000, 8000)
           if (await this.api.claimCard(card)) ok++

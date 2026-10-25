@@ -416,6 +416,24 @@ export class RewardsAPI {
         if (overview.balance !== null && overview.balance !== undefined) out.balance = Number(overview.balance)
       }
     }
+    // 2.5) DAPI(511) promotions 中 search 类型条目兜底（服务端有时仅在此暴露 PC 搜索配额）
+    if (out.pc.max === 0) {
+      const overview = await this.dapiMe(511)
+      if (overview) {
+        const promotions = (overview.promotions as Array<Record<string, unknown>> | undefined) ?? []
+        for (const p of promotions) {
+          if (!p || typeof p !== 'object') continue
+          const a = (p.attributes as Record<string, unknown> | undefined) ?? {}
+          if (String(a.type ?? '').toLowerCase() !== 'search') continue
+          const progress = Number(a.progress ?? a.activityprogress ?? 0)
+          const maxv = Number(a.max ?? a.activitymax ?? 0)
+          if (maxv > 0) {
+            out.pc = { progress, max: maxv }
+            break
+          }
+        }
+      }
+    }
     // 3) 阅读进度（今日阅读积分 = 已读篇数 × 2 分）
     const rp = await this.getReadProgress()
     if (rp) {
@@ -432,8 +450,16 @@ export class RewardsAPI {
       if (rp.offerId) this.readOfferId = rp.offerId
     }
     if (out.balance === null) out.balance = await this.getBalance()
-    // 4) earn 页今日获得总积分（pointsCounters.totalPoints）
+    // 4) earn 页今日获得总积分（pointsCounters.totalPoints，页面改版后常缺失）
     out.totalPoints = await this.earnPageTotal()
+    if (out.totalPoints === null && out.balance !== null) {
+      const dsd = this.cfg.runtime<number>('day_start_date', 0)
+      const dsb = this.cfg.runtime<number>('day_start_balance', 0)
+      if (dsd === todayNum() && dsb > 0) {
+        // earn 页解析失败时以「当日净增积分」兜底（今日获得 = 余额 − 今日初始余额）
+        out.totalPoints = Math.max(0, out.balance - dsb)
+      }
+    }
     return out
   }
 

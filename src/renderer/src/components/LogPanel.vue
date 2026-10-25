@@ -75,6 +75,9 @@ function clearLogs(): void {
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
 }
 .log-empty {
   color: var(--text-secondary);
