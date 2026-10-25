@@ -54,6 +54,12 @@ if (!gotLock) {
 
     // 冒烟测试模式：验证 preload 桥接 / IPC / nodeIntegration 关闭
     if (process.env['SMOKE_TEST'] === '1') {
+      // 物化配置目录，便于验证数据路径解析（portable 应落在 PORTABLE_EXECUTABLE_DIR\data）
+      try {
+        runtime?.cfg.save()
+      } catch {
+        // 冒烟模式下数据目录不可写时也允许继续
+      }
       win.webContents.once('did-finish-load', () => {
         void win.webContents
           .executeJavaScript(
