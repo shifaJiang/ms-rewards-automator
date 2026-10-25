@@ -120,6 +120,23 @@ export function registerIpc(rt: AppRuntime): void {
     return info
   })
 
+  // ---------- 会话 ----------
+  // 重新登录 Bing：打开当前账号的 Edge profile 访问 Bing 同步网页会话（搜索计分依赖该会话）
+  ipcMain.handle('session:refresh', async () => {
+    const tm = rt.taskManager
+    if (!tm || !tm.api) return { ok: false, message: '当前没有可用账号，请先添加账号' }
+    if (tm.running) return { ok: false, message: '任务正在运行，请先停止任务再重新登录' }
+    const progress = (msg: string): void => broadcast('auth:progress', msg)
+    const ok = await tm.api.session.refreshCookies(progress)
+    if (ok) {
+      rt.rebuildRuntime()
+      rt.log.raw('🟢', 'Bing 网页会话已刷新，搜索可正常计分')
+      return { ok: true, message: 'Bing 网页会话已刷新，搜索可正常计分' }
+    }
+    rt.log.raw('🟡', '会话同步未确认登录：请在 Edge 中登录微软账号后重试')
+    return { ok: false, message: '会话同步未完成：请在弹出的 Edge 窗口中登录微软账号（看到 Bing 首页即可），然后重试' }
+  })
+
   // ---------- 任务 ----------
   ipcMain.handle('tasks:start', async () => {
     const account = rt.cfg.currentAccount()

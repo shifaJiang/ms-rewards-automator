@@ -186,7 +186,7 @@ export class TaskManager {
           this.pc401 = true
           this.notifyError(
             'loginExpired',
-            '网页会话未登录（IsAuthenticated:false），搜索不会计分，请在 Edge 中重新登录 Bing'
+            '网页会话未登录（IsAuthenticated:false），搜索不会计分。请在「账号管理」中点击「重新登录 Bing」同步会话'
           )
           return false
         }

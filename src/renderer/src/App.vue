@@ -262,6 +262,16 @@ function onOpenRedeem(): void {
   void window.msApi.openRedeem()
 }
 
+async function onReloginSession(): Promise<void> {
+  const r = await window.msApi.refreshSession()
+  if (!r.ok) openInfo('会话刷新', r.message)
+  else {
+    logs.value.push(`${timeHMS()} 🟢 ${r.message}`)
+    openInfo('会话刷新', r.message)
+  }
+  await refreshPoints()
+}
+
 function onTaskToggled(key: string, value: boolean): void {
   void window.msApi.setConfig('tasks', key, value)
 }
@@ -337,6 +347,7 @@ function onNoticeSaved(key: string, value: string): void {
           @add="onAddAccount"
           @remove="onDeleteAccount"
           @change="onAccountChange"
+          @relogin="onReloginSession"
         />
         <TaskSettingsCard
           :tasks="cfg?.tasks ?? { sign: true, read: true, promos: true, quiz: true, search: true }"

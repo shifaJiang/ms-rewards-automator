@@ -109,6 +109,7 @@ export interface MsApi {
   removeAccount(id: string): Promise<{ ok: boolean; message: string }>
   setCurrentAccount(id: string): Promise<boolean>
   refreshPoints(): Promise<PointsInfo>
+  refreshSession(): Promise<{ ok: boolean; message: string }>
   startTasks(): Promise<{ ok: boolean; message: string }>
   startAllTasks(): Promise<{ ok: boolean; message: string }>
   stopTasks(): Promise<boolean>

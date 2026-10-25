@@ -11,6 +11,7 @@ const emit = defineEmits<{
   add: []
   remove: []
   change: [id: string]
+  relogin: []
 }>()
 
 function label(acc: AccountInfo): string {
@@ -32,8 +33,10 @@ function label(acc: AccountInfo): string {
       </select>
       <button class="btn btn-primary acct-btn" @click="emit('add')">➕ 添加账号</button>
       <button class="btn btn-danger acct-btn" :disabled="!current" @click="emit('remove')">🗑 删除</button>
+      <button class="btn acct-btn" :disabled="!current" @click="emit('relogin')">🔐 重新登录 Bing</button>
     </div>
     <div class="acct-hint">点击「添加账号」后打开「选择帐户」页：请点「使用其他账户」登录要添加的【新】账号（避免默认登录电脑上的微软账户）。每个账号独立保存登录令牌与会话，切换账号无需重新登录</div>
+    <div class="acct-hint">搜索提示「网页会话未登录」时，点「🔐 重新登录 Bing」：在弹出的 Edge 中确认已登录该账号，应用会自动同步会话</div>
     <div class="acct-hint" v-if="current && !current.refresh_token">当前账号尚未完成授权，请重新添加</div>
   </div>
 </template>
