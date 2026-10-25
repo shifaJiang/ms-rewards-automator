@@ -142,10 +142,39 @@ export function registerIpc(rt: AppRuntime): void {
     return { ok: true, message: '任务已启动' }
   })
 
+  ipcMain.handle('tasks:startAll', async () => {
+    const accs = rt.cfg.listAccounts().filter((a) => Boolean(a.refresh_token))
+    if (accs.length === 0) return { ok: false, message: '没有已授权的账号，请先「添加账号」完成登录' }
+    if (rt.taskManager?.running) return { ok: false, message: '任务已在运行' }
+    rt.stopAllRequested = false
+    rt.log.step(`开始按序执行全部账号任务（${accs.length} 个账号）`)
+    broadcast('task:status', { running: true } satisfies TaskRunStatus)
+    void (async () => {
+      try {
+        for (const acc of accs) {
+          if (rt.stopAllRequested) break
+          rt.cfg.setCurrentAccount(acc.id)
+          rt.rebuildRuntime()
+          const tm = rt.taskManager
+          if (!tm) continue
+          rt.log.raw('👤', `━━━ 账号「${acc.name}」开始运行 ━━━`)
+          await tm.runAll()
+          rt.log.raw('✅', `━━━ 账号「${acc.name}」本轮结束 ━━━`)
+        }
+        if (rt.stopAllRequested) rt.log.raw('⏹', '已停止全部账号任务')
+      } finally {
+        rt.stopAllRequested = false
+        broadcast('task:status', { running: false } satisfies TaskRunStatus)
+      }
+    })()
+    return { ok: true, message: `已启动 ${accs.length} 个账号的顺序任务` }
+  })
+
   ipcMain.handle('tasks:stop', () => {
     const tm = rt.taskManager
     if (tm) {
       tm.stop()
+      rt.stopAllRequested = true
       rt.log.raw('⏹', '已发送停止指令，任务将在当前步骤结束后停止')
     }
     return true

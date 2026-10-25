@@ -33,7 +33,7 @@ function label(acc: AccountInfo): string {
       <button class="btn btn-primary acct-btn" @click="emit('add')">➕ 添加账号</button>
       <button class="btn btn-danger acct-btn" :disabled="!current" @click="emit('remove')">🗑 删除</button>
     </div>
-    <div class="acct-hint">点击「添加账号」后将在系统 Edge 中打开微软登录授权窗口，完成后自动保存登录状态</div>
+    <div class="acct-hint">点击「添加账号」后将打开微软登录授权窗口：请务必点「使用其他账户」登录要添加的【新】账号（避免默认登录电脑上的微软账户）。每个账号独立保存登录令牌与会话，切换账号无需重新登录</div>
     <div class="acct-hint" v-if="current && !current.refresh_token">当前账号尚未完成授权，请重新添加</div>
   </div>
 </template>

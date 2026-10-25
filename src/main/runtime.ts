@@ -33,6 +33,9 @@ export class AppRuntime {
   /** 当前账号的运行时（切换账号时重建；任务运行中不重建）。 */
   taskManager: TaskManager | null = null
 
+  /** 「运行全部账号」的停止请求标志（由 tasks:stop 设置）。 */
+  stopAllRequested = false
+
   constructor() {
     this.cfg = new Config(configPath())
     this.log = new Logger(logsDir(), (line) => broadcast('log:line', line))

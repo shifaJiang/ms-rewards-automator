@@ -206,6 +206,12 @@ async function onStartTasks(): Promise<void> {
   if (!r.ok) openInfo('提示', r.message)
 }
 
+async function onStartAllTasks(): Promise<void> {
+  userStopped.value = false
+  const r = await window.msApi.startAllTasks()
+  if (!r.ok) openInfo('提示', r.message)
+}
+
 async function onStopTasks(): Promise<void> {
   userStopped.value = true
   await window.msApi.stopTasks()
@@ -323,6 +329,7 @@ function onNoticeSaved(key: string, value: string): void {
     <!-- 底部操作栏 -->
     <footer class="footer">
       <button class="btn btn-primary run-btn" :disabled="taskRunning" @click="onStartTasks">🚀 一键运行</button>
+      <button class="btn btn-primary run-btn" :disabled="taskRunning" @click="onStartAllTasks">👥 运行全部账号</button>
       <button class="btn btn-danger" :disabled="!taskRunning" @click="onStopTasks">⏹ 停止</button>
       <button class="btn" @click="onTestNotify">🧪 测试通知</button>
       <span class="status">{{ statusText }}</span>

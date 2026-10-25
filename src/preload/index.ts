@@ -33,6 +33,7 @@ const api: MsApi = {
   setCurrentAccount: (id: string): Promise<boolean> => ipcRenderer.invoke('accounts:setCurrent', id),
   refreshPoints: (): Promise<PointsInfo> => ipcRenderer.invoke('points:refresh'),
   startTasks: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('tasks:start'),
+  startAllTasks: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('tasks:startAll'),
   stopTasks: (): Promise<boolean> => ipcRenderer.invoke('tasks:stop'),
   getTaskStatus: (): Promise<TaskRunStatus> => ipcRenderer.invoke('tasks:status'),
   testNotify: (): Promise<string[]> => ipcRenderer.invoke('notice:test'),

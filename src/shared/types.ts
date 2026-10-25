@@ -110,6 +110,7 @@ export interface MsApi {
   setCurrentAccount(id: string): Promise<boolean>
   refreshPoints(): Promise<PointsInfo>
   startTasks(): Promise<{ ok: boolean; message: string }>
+  startAllTasks(): Promise<{ ok: boolean; message: string }>
   stopTasks(): Promise<boolean>
   getTaskStatus(): Promise<TaskRunStatus>
   testNotify(): Promise<string[]>
