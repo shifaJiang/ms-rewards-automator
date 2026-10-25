@@ -204,6 +204,18 @@ async function runAuthorizeFlow(rt: AppRuntime, account: AccountInfo): Promise<v
         })
         return
       }
+      // 用户声明了目标邮箱时强校验：不一致说明被电脑默认微软账户带出，直接取消
+      const expectEmail = account.name.includes('@') ? account.name.trim() : ''
+      if (expectEmail && loggedEmail.toLowerCase() !== expectEmail.toLowerCase()) {
+        removeAccountFiles(rt, account.id)
+        rt.cfg.removeAccount(account.id)
+        rt.log.raw('🔴', `期望添加 ${expectEmail}，但弹窗实际登录 ${loggedEmail}，已取消本次添加`)
+        broadcast('auth:done', {
+          ok: false,
+          message: `你声明添加「${expectEmail}」，但弹窗中实际登录的是「${loggedEmail}」（电脑默认微软账户），两者不一致，已取消。\n\n请重新添加，并在弹窗中点击「使用其他账户」，用「${expectEmail}」登录。`
+        })
+        return
+      }
       if (/^账号 \d+$/.test(account.name)) {
         rt.cfg.updateAccount(account.id, { name: loggedEmail })
         progress(`账号备注名已更新为邮箱：${loggedEmail}`)
