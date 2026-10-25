@@ -9,6 +9,8 @@ export const SCOPE = 'service::prod.rewardsplatform.microsoft.com::MBI_SSL'
 export const REDIRECT_URI = 'https://login.live.com/oauth20_desktop.srf'
 export const AUTH_URL =
   `https://login.live.com/oauth20_authorize.srf?client_id=${CLIENT_ID}&response_type=code&scope=${SCOPE}&redirect_uri=${REDIRECT_URI}`
+/** 添加账号专用：强制显示登录页，避免沿用浏览器中已存在的登录态导致授权到旧账号。 */
+export const AUTH_URL_FORCE_LOGIN = `${AUTH_URL}&prompt=login`
 export const TOKEN_URL = 'https://login.live.com/oauth20_token.srf'
 
 // ---- 请求地址 ----

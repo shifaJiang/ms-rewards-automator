@@ -102,23 +102,8 @@ export function registerIpc(rt: AppRuntime): void {
     if (typeof id !== 'string' || !ACCOUNT_ID_RE.test(id)) return { ok: false, message: '账号 ID 不合法' }
     const acc = rt.cfg.getAccount(id)
     if (!acc) return { ok: false, message: '账号不存在' }
-    const profileDir = rt.cfg.accountProfileDir(id)
+    removeAccountFiles(rt, id)
     rt.cfg.removeAccount(id)
-    // 清理该账号的 Cookie 文件与会话目录
-    try {
-      const cookieFile = path.join(path.dirname(rt.cfg.path), 'cookies', `${id}.json`)
-      for (const p of [cookieFile, profileDir]) {
-        if (fs.existsSync(p)) {
-          if (fs.statSync(p).isDirectory()) {
-            fs.rmSync(p, { recursive: true, force: true })
-          } else {
-            fs.unlinkSync(p)
-          }
-        }
-      }
-    } catch {
-      // 忽略清理失败
-    }
     if (rt.taskManager?.api.accountId === id) {
       rt.rebuildRuntime()
     }
@@ -204,8 +189,29 @@ async function runAuthorizeFlow(rt: AppRuntime, account: AccountInfo): Promise<v
       session.saveCookies(cookies as never)
     }
     progress(`已保存登录会话 Cookie ${cookies.length} 项`)
+    // 通过 MSPPre Cookie 校验实际登录的账号邮箱，防止「沿用旧登录态导致新账号拿到旧账号 Token」
+    const msp = cookies.find((c) => c.name === 'MSPPre' && c.domain.includes('live.com'))
+    const loggedEmail = msp?.value ? decodeURIComponent(msp.value.split('|')[0] ?? '').trim() : ''
+    if (loggedEmail.includes('@')) {
+      const dup = rt.cfg.listAccounts().find((a) => a.id !== account.id && a.name === loggedEmail)
+      if (dup) {
+        removeAccountFiles(rt, account.id)
+        rt.cfg.removeAccount(account.id)
+        rt.log.raw('🔴', `弹窗中登录的是已有账号「${loggedEmail}」，已取消本次添加`)
+        broadcast('auth:done', {
+          ok: false,
+          message: `弹窗中登录的是已存在账号「${loggedEmail}」，已取消本次添加。\n\n请在重新添加时选择【新】的微软账号登录。`
+        })
+        return
+      }
+      if (/^账号 \d+$/.test(account.name)) {
+        rt.cfg.updateAccount(account.id, { name: loggedEmail })
+        progress(`账号备注名已更新为邮箱：${loggedEmail}`)
+      }
+    }
   } catch (e) {
     rt.log.raw('🔴', `授权失败：${(e as Error).message}`)
+    removeAccountFiles(rt, account.id)
     rt.cfg.removeAccount(account.id)
     broadcast('auth:done', { ok: false, message: `授权失败：${(e as Error).message}\n\n已移除该账号，请重试。` })
     return
@@ -227,4 +233,23 @@ async function runAuthorizeFlow(rt: AppRuntime, account: AccountInfo): Promise<v
     broadcast('auth:done', { ok: false, message: '授权码换 Token 失败，请重试' })
   }
   rt.rebuildRuntime()
+}
+
+/** 删除账号对应的 Cookie 文件与会话目录（与 accounts:remove 一致）。 */
+function removeAccountFiles(rt: AppRuntime, id: string): void {
+  try {
+    const profileDir = rt.cfg.accountProfileDir(id)
+    const cookieFile = path.join(path.dirname(rt.cfg.path), 'cookies', `${id}.json`)
+    for (const p of [cookieFile, profileDir]) {
+      if (fs.existsSync(p)) {
+        if (fs.statSync(p).isDirectory()) {
+          fs.rmSync(p, { recursive: true, force: true })
+        } else {
+          fs.unlinkSync(p)
+        }
+      }
+    }
+  } catch {
+    // 忽略清理失败
+  }
 }
