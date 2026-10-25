@@ -1,6 +1,6 @@
 # 微软积分助手（Electron 桌面版）
 
-基于 Python 版「微软积分助手」（`C:\Users\user\Doubao\chats\2026-10-24\new-chat\ms-rewards-automator`）
+基于 Python 版「微软积分助手」
 迁移重构的 **Electron + Vue 3 + TypeScript** 桌面应用。功能与数据格式与原版完全兼容：
 一键自动完成 Microsoft Rewards 全部日常任务（PC/App 签到、新闻阅读、活动卡片、
 PC 搜索、每日活动、连签、待领取积分），并按服务端真实数据推送「半程进度 / 每日日报 /
