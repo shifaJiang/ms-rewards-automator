@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright'
+import type { BrowserContext, Page } from 'playwright'
 import type { Config } from './config'
 import type { Logger } from './logger'
 import { AuthManager } from './auth'
@@ -162,8 +163,43 @@ export class BrowserSession {
   }
 
   // ---------- 搜索页兜底：页面内完成搜索请求 + 上报 ----------
+  // 惰性复用的浏览器实例：首次使用时创建，多次搜索共用，任务结束后 closePageContext() 释放
+  private pageContext: BrowserContext | null = null
+  private page: Page | null = null
+
+  private async getPageHolder(): Promise<{ context: BrowserContext; page: Page } | null> {
+    try {
+      if (!this.pageContext || !this.page || this.page.isClosed()) {
+        await this.closePageContext()
+        this.pageContext = await chromium.launchPersistentContext(
+          this.cfg.accountProfileDir(this.accountId),
+          {
+            channel: 'msedge',
+            headless: true
+          }
+        )
+        this.page = await this.pageContext.newPage()
+      }
+      return { context: this.pageContext, page: this.page }
+    } catch {
+      await this.closePageContext()
+      return null
+    }
+  }
+
+  /** 释放惰性复用的浏览器实例（任务结束/停止时调用，幂等）。 */
+  async closePageContext(): Promise<void> {
+    const ctx = this.pageContext
+    this.pageContext = null
+    this.page = null
+    if (ctx) await ctx.close().catch(() => undefined)
+  }
+
   /** 页面内执行搜索（携带完整浏览器指纹），并触发 rewardsapp 上报。 */
   async searchViaPage(query: string, host = 'cn.bing.com'): Promise<boolean> {
+    const holder = await this.getPageHolder()
+    if (!holder) return false
+    const { context, page } = holder
     const q = JSON.stringify(query)
     const script = `
 (async () => {
@@ -182,13 +218,27 @@ export class BrowserSession {
   return (await act.text()).slice(0, 500);
 })()
 `
-    const result = await this.pageExecute(script, `https://${host}/`)
-    if (result === null) return false
-    // 会话未登录时上报响应含 IsAuthenticated:false
-    if (result.includes('IsAuthenticated')) {
-      const after = result.split('IsAuthenticated')[1]?.slice(0, 80) ?? ''
-      if (after.includes('false')) return false
+    try {
+      await page.goto(`https://${host}/`, { timeout: 45000 })
+      const result = await page.evaluate(script)
+      // 页面内请求会刷新/轮换登录 Cookie，回写文件保持会话持久（下次任务/切换账号仍有效）
+      try {
+        const cookies = (await context.cookies(COOKIE_DOMAINS)) as unknown as CookieRecord[]
+        if (cookies.length > 0) this.saveCookies(cookies)
+      } catch {
+        // 忽略回写失败
+      }
+      if (result === null) return false
+      // 会话未登录时上报响应含 IsAuthenticated:false
+      if (result.includes('IsAuthenticated')) {
+        const after = result.split('IsAuthenticated')[1]?.slice(0, 80) ?? ''
+        if (after.includes('false')) return false
+      }
+      return true
+    } catch {
+      // 页面异常（崩溃/超时）→ 丢弃实例，下次调用重建
+      await this.closePageContext()
+      return false
     }
-    return true
   }
 }

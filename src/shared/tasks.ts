@@ -854,6 +854,8 @@ export class TaskManager {
       }
     } finally {
       this.running = false
+      // 释放搜索用的惰性浏览器实例（页面内上报），下次任务按需重建
+      await this.session.closePageContext().catch(() => undefined)
     }
   }
 
