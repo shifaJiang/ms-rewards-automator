@@ -183,11 +183,8 @@ export class TaskManager {
       if (act.includes('IsAuthenticated')) {
         const after = act.split('IsAuthenticated')[1]?.slice(0, 80) ?? ''
         if (after.includes('false')) {
+          // 先标记会话失效，不立即推送：若页面内兜底上报成功则视为误报
           this.pc401 = true
-          this.notifyError(
-            'loginExpired',
-            '网页会话未登录（IsAuthenticated:false），搜索不会计分。请在「账号管理」中点击「重新登录 Bing」同步会话'
-          )
           return false
         }
       }
@@ -496,11 +493,29 @@ export class TaskManager {
       this.logRaw('🔍', `[PC] 搜索 ${i + 1}/${limit}: ${query}`)
       const html = await this.searchPage(query)
       if (reHasResults(html)) {
-        if (await this.reportSearch(query)) {
+        let accepted = await this.reportSearch(query)
+        // 无头上报被拒：会话判定失败（IsAuthenticated:false 等）时，
+        // 自动切换到浏览器页面内上报（cookie 域与请求域天然匹配，与油猴脚本同机制）
+        if (!accepted) {
+          this.logRaw('🟡', `无头上报被拒（第 ${i + 1}/${limit} 次），切换到浏览器页面内上报...`)
+          const viaPage = await this.session.searchViaPage(query)
+          if (viaPage) {
+            accepted = true
+            this.pc401 = false
+            this.logRaw('🟢', '浏览器页面内上报成功，会话已恢复')
+          }
+        }
+        if (accepted) {
           cur++
           rejectStreak = 0
           await this.notifyHalfIfNeeded({ progress: cur, max: maxv })
         } else {
+          if (this.pc401) {
+            this.notifyError(
+              'loginExpired',
+              '网页会话未登录（IsAuthenticated:false），搜索不会计分。请在「账号管理」中点击「重新登录 Bing」同步会话'
+            )
+          }
           rejectStreak++
           this.logRaw('🟡', `搜索上报未被接受（第 ${i + 1}/${limit} 次，连续 ${rejectStreak} 次）`)
           if (rejectStreak >= 2) {
