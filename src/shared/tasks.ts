@@ -45,6 +45,8 @@ export class TaskManager {
   searchProgress = -1
   restrictedTimes = 0
   pc401 = false
+  /** 本轮搜索是否已尝试过自动恢复会话（仅尝试一次，避免反复弹窗） */
+  searchAutoRefreshed = false
   precheckData: ServerStats | null = null
 
   private readonly cfg: Config
@@ -426,6 +428,8 @@ export class TaskManager {
 
   async doSearch(): Promise<void> {
     if (!this.cfg.get<boolean>('tasks', 'search', true)) return
+    // 每轮搜索重置「已自动恢复」标记
+    this.searchAutoRefreshed = false
     const info = await this.api.getRewardsInfo()
     if (!info) {
       this.logRaw('🔴', '无法获取积分信息')
@@ -477,6 +481,20 @@ export class TaskManager {
     for (let i = 0; i < limit; i++) {
       if (this.stopEvent) return
       if (this.pc401) {
+        // 会话失效时自动尝试恢复一次：打开 Edge 同步登录（用户在电脑前可即时确认登录）
+        if (!this.searchAutoRefreshed) {
+          this.searchAutoRefreshed = true
+          this.logRaw('🟡', 'PC 会话失效，自动打开 Edge 同步登录（若未登录请在浏览器中完成登录）...')
+          const progress = (msg: string): void => this.logRaw('🟢', `会话同步：${msg}`)
+          const restored = await this.session.refreshCookies(progress, 90000)
+          if (restored) {
+            this.pc401 = false
+            this.logRaw('🟢', '会话已恢复，继续搜索...')
+            continue
+          }
+          this.logRaw('🟡', '会话同步未能确认登录，停止本轮搜索（可稍后在「账号管理」点击「重新登录 Bing」）')
+          break
+        }
         this.logRaw('🟡', 'PC 会话失效，停止本轮搜索')
         break
       }

@@ -93,6 +93,14 @@ function subscribeAll(): void {
         }
       }
     }),
+    window.msApi.onAccountsChanged((info) => {
+      // 「运行全部账号」每切换一个账号时广播：立即更新当前账号与积分显示，不再等待任务结束
+      void refreshConfig()
+      void refreshAccounts().then(() => {
+        statusText.value = `正在运行账号：${info.name}`
+      })
+      void refreshPoints()
+    }),
     window.msApi.onPointsThreshold((hit) => openInfo('🎉 积分达标', `${hit.message}\n\n点击「积分兑换」按钮前往兑换页面`))
   )
 }
@@ -227,7 +235,12 @@ function onDeleteAccount(): void {
 
 function onAccountChange(id: string): void {
   if (!id) return
-  void window.msApi.setCurrentAccount(id).then(() => refreshAll())
+  // 立即回显新账号（本地读取，快），积分总览并行后台刷新，避免串行等待网络
+  void window.msApi.setCurrentAccount(id).then(() => {
+    void refreshConfig()
+    void refreshAccounts()
+    void refreshPoints()
+  })
 }
 
 async function onStartTasks(): Promise<void> {

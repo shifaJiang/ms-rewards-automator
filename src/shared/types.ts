@@ -88,6 +88,12 @@ export interface TaskRunStatus {
   running: boolean
 }
 
+/** 「运行全部账号」切换当前账号时广播给渲染层的事件载荷 */
+export interface AccountChangedInfo {
+  id: string
+  name: string
+}
+
 /** 应用基础信息 */
 export interface AppInfo {
   name: string
@@ -120,5 +126,6 @@ export interface MsApi {
   onAuthProgress(cb: (message: string) => void): () => void
   onAuthDone(cb: (result: { ok: boolean; message: string }) => void): () => void
   onTaskStatus(cb: (status: TaskRunStatus) => void): () => void
+  onAccountsChanged(cb: (info: AccountChangedInfo) => void): () => void
   onPointsThreshold(cb: (hit: { balance: number; threshold: number; message: string }) => void): () => void
 }

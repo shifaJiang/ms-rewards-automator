@@ -6,6 +6,7 @@
 
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
+  AccountChangedInfo,
   AccountInfo,
   AppConfig,
   AppInfo,
@@ -44,6 +45,8 @@ const api: MsApi = {
   onAuthDone: (cb: (result: { ok: boolean; message: string }) => void): (() => void) =>
     subscribe<{ ok: boolean; message: string }>('auth:done', cb),
   onTaskStatus: (cb: (status: TaskRunStatus) => void): (() => void) => subscribe<TaskRunStatus>('task:status', cb),
+  onAccountsChanged: (cb: (info: AccountChangedInfo) => void): (() => void) =>
+    subscribe<AccountChangedInfo>('accounts:changed', cb),
   onPointsThreshold: (cb: (hit: { balance: number; threshold: number; message: string }) => void): (() => void) =>
     subscribe<{ balance: number; threshold: number; message: string }>('points:threshold', cb)
 }

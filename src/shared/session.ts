@@ -91,7 +91,9 @@ export class BrowserSession {
   }
 
   // ---------- 会话刷新（打开 Edge 同步登录态） ----------
-  /** 打开 Edge（复用账号 profile）访问 Bing 同步登录，导出 Cookie。 */
+  /** 打开 Edge（复用账号 profile）访问 Bing 同步登录，导出 Cookie。
+   * 返回 true 表示已确认登录态（页面停留在 Bing 且未跳转登录页）。
+   */
   async refreshCookies(
     progress: (msg: string) => void = () => undefined,
     timeoutMs = 150000
@@ -113,27 +115,43 @@ export class BrowserSession {
         viewport: { width: 1100, height: 780 }
       })
       const page = await context.newPage()
-      await page.goto('https://cn.bing.com/', { timeout: timeoutMs })
+      await page.goto('https://cn.bing.com/', { timeout: Math.min(timeoutMs, 45000) })
       await page.waitForTimeout(4000)
-      const cookies = (await context.cookies(COOKIE_DOMAINS)) as unknown as CookieRecord[]
-      // 附带一个页面 JS 探测：判断是否已登录（出现用户菜单/头像）
+      // 登录态判定：页面停留于 Bing（未跳转 login.live.com）视为已登录。
+      // 若停留在登录页，则在剩余时限内轮询等待用户手动完成登录，一旦回到 Bing 即成功。
       let loggedIn = false
-      try {
-        const probe = await page.evaluate(
-          "() => document.body ? document.body.innerText.slice(0, 2000) : ''"
-        )
-        loggedIn = ['签到', 'Rewards', 'Points', '积分'].some((k) => String(probe ?? '').includes(k))
-      } catch {
-        // 忽略
+      let loginHintShown = false
+      const loginDeadline = Date.now() + Math.max(0, Math.min(timeoutMs, 120000) - 4000)
+      while (Date.now() < loginDeadline) {
+        try {
+          const url = page.url()
+          if (url.includes('login.live.com')) {
+            if (!loginHintShown) {
+              loginHintShown = true
+              note('检测到登录页：请在 Edge 中登录微软账号（登录完成后自动继续）...')
+            }
+          } else {
+            const probe = await page.evaluate(
+              "() => document.body ? document.body.innerText.slice(0, 2000) : ''"
+            )
+            loggedIn = ['签到', 'Rewards', 'Points', '积分'].some((k) => String(probe ?? '').includes(k))
+            if (loggedIn) break
+          }
+        } catch {
+          // 页面切换中，继续等待
+        }
+        await page.waitForTimeout(3000)
       }
+      // 登录确认后导出 Cookie（含登录/刷新后的最新会话）
+      const cookies = (await context.cookies(COOKIE_DOMAINS)) as unknown as CookieRecord[]
       this.saveCookies(cookies)
-      note(`Cookie 已导出 ${cookies.length} 项`)
+      note(`Cookie 已导出 ${cookies.length} 项${loggedIn ? '' : '（未确认登录）'}`)
       await AuthManager.closeBrowserContext(context)
       context = null
-      if (!loggedIn && cookies.length < 4) {
-        this.logRaw('🟡', 'Cookie 项偏少，可能尚未登录，建议手动在 Edge 中登录 Bing')
+      if (!loggedIn) {
+        this.logRaw('🟡', 'Bing 会话未确认登录（停留在登录页），请在 Edge 中登录微软账号')
       }
-      return cookies.length > 0
+      return loggedIn && cookies.length > 0
     } catch (e) {
       this.logRaw('🔴', `同步登录会话失败: ${(e as Error).message}`)
       if (context) await AuthManager.closeBrowserContext(context).catch(() => undefined)

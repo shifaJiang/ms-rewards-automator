@@ -174,6 +174,8 @@ export function registerIpc(rt: AppRuntime): void {
           rt.rebuildRuntime()
           const tm = rt.taskManager
           if (!tm) continue
+          // 广播当前账号变更，让前端立即切换到新账号显示（账号卡/积分总览/状态栏）
+          broadcast('accounts:changed', { id: acc.id, name: acc.name })
           rt.log.raw('👤', `━━━ 账号「${acc.name}」开始运行 ━━━`)
           await tm.runAll()
           rt.log.raw('✅', `━━━ 账号「${acc.name}」本轮结束 ━━━`)
