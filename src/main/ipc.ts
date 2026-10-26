@@ -130,6 +130,8 @@ export function registerIpc(rt: AppRuntime): void {
     const progress = (msg: string): void => broadcast('auth:progress', msg)
     const ok = await tm.api.session.refreshCookies(progress)
     if (ok) {
+      // 手动确认登录成功：解除搜索冷却期，立即恢复搜索
+      rt.cfg.setRuntime('search_blocked_until', 0)
       rt.rebuildRuntime()
       rt.log.raw('🟢', 'Bing 网页会话已刷新，搜索可正常计分')
       return { ok: true, message: 'Bing 网页会话已刷新，搜索可正常计分' }

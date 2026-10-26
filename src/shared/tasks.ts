@@ -18,6 +18,9 @@ import type { ServerStats } from './types'
 /** 受限检测阈值：连续 N 轮搜索进度未增长则暂停 */
 export const RESTRICT_LIMIT = 8
 
+/** 搜索会话被拒后的冷却时长（毫秒）：冷却期内跳过搜索，避免反复触发风控 */
+export const SEARCH_COOLDOWN_MS = 2 * 60 * 60 * 1000
+
 /** 任务被用户手动停止 */
 export class StopRequested extends Error {
   constructor() {
@@ -187,6 +190,8 @@ export class TaskManager {
         if (after.includes('false')) {
           // 先标记会话失效，不立即推送：若页面内兜底上报成功则视为误报
           this.pc401 = true
+          // 会话被拒后进入冷却期：2 小时内不再执行搜索/自动恢复，避免反复触发风控
+          this.cfg.setRuntime('search_blocked_until', Date.now() + SEARCH_COOLDOWN_MS)
           return false
         }
       }
@@ -430,6 +435,15 @@ export class TaskManager {
     if (!this.cfg.get<boolean>('tasks', 'search', true)) return
     // 每轮搜索重置「已自动恢复」标记
     this.searchAutoRefreshed = false
+    // 冷却期检查：会话被拒后 2 小时内跳过搜索（账号被风控标记时反复尝试只会加剧问题）
+    const blockedUntil = Number(this.cfg.runtime('search_blocked_until', 0) ?? 0)
+    if (blockedUntil > Date.now()) {
+      const t = new Date(blockedUntil)
+      const hh = String(t.getHours()).padStart(2, '0')
+      const mm = String(t.getMinutes()).padStart(2, '0')
+      this.logRaw('🟡', `搜索会话处于冷却期（至 ${hh}:${mm}），本轮跳过搜索。可在「账号管理」点击「重新登录 Bing」手动恢复`)
+      return
+    }
     const info = await this.api.getRewardsInfo()
     if (!info) {
       this.logRaw('🔴', '无法获取积分信息')
