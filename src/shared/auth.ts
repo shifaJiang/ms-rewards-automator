@@ -191,6 +191,8 @@ export class AuthManager {
     const context = await chromium.launchPersistentContext(profileDir, {
       channel: 'msedge',
       headless: false,
+      // 强制直连：登录/授权同样避开系统代理，避免出口 IP 异常被微软判定风控
+      args: ['--no-proxy-server'],
       viewport: { width: 1100, height: 780 }
     })
     try {

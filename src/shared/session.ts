@@ -132,6 +132,8 @@ export class BrowserSession {
       context = await chromium.launchPersistentContext(profileDir, {
         channel: 'msedge',
         headless: false,
+        // 强制直连：不走系统代理（代理出口 IP 与国家区域不符/节点轮换会触发微软风控，导致搜索会话被拒）
+        args: ['--no-proxy-server'],
         viewport: { width: 1100, height: 780 }
       })
       const page = await context.newPage()
@@ -189,7 +191,8 @@ export class BrowserSession {
     try {
       context = await chromium.launchPersistentContext(profileDir, {
         channel: 'msedge',
-        headless: true
+        headless: true,
+        args: ['--no-proxy-server']
       })
       const page = await context.newPage()
       await page.goto(url, { timeout: timeoutMs })
@@ -217,7 +220,8 @@ export class BrowserSession {
           this.cfg.accountProfileDir(this.accountId),
           {
             channel: 'msedge',
-            headless: true
+            headless: true,
+            args: ['--no-proxy-server']
           }
         )
         this.page = await this.pageContext.newPage()
