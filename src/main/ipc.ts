@@ -41,7 +41,8 @@ const CONFIG_SCHEMA: Record<string, Record<string, (v: unknown) => boolean>> = {
     read: (v) => typeof v === 'boolean',
     promos: (v) => typeof v === 'boolean',
     quiz: (v) => typeof v === 'boolean',
-    search: (v) => typeof v === 'boolean'
+    search: (v) => typeof v === 'boolean',
+    run_all: (v) => typeof v === 'boolean'
   },
   notice: {
     wework: (v) => typeof v === 'string' && v.length <= MAX_NOTICE,
@@ -160,6 +161,10 @@ export function registerIpc(rt: AppRuntime): void {
   })
 
   ipcMain.handle('tasks:startAll', async () => {
+    // 「单账号模式」：run_all 关闭时拒绝运行全部账号（仅当前账号的一键运行可用）
+    if (!(rt.cfg.get<boolean>('tasks', 'run_all', true) ?? true)) {
+      return { ok: false, message: '当前为单账号模式（任务设置中「运行全部账号」已关闭），请使用「一键运行」或重新开启' }
+    }
     const accs = rt.cfg.listAccounts().filter((a) => Boolean(a.refresh_token))
     if (accs.length === 0) return { ok: false, message: '没有已授权的账号，请先「添加账号」完成登录' }
     if (rt.taskManager?.running) return { ok: false, message: '任务已在运行' }

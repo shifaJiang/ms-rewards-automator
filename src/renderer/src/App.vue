@@ -27,6 +27,8 @@ const userStopped = ref(false)
 const statusText = ref('就绪')
 const themeValue = ref('跟随系统')
 const accentValue = ref('蓝色')
+/** 「单账号模式」：任务设置中「运行全部账号」关闭时，底部按钮禁用 */
+const runAllEnabled = computed(() => Boolean(cfg.value?.tasks?.run_all ?? true))
 
 // ---------- 模态框（Electron 渲染进程不支持原生 prompt/confirm） ----------
 interface ModalState {
@@ -363,7 +365,7 @@ function onNoticeSaved(key: string, value: string): void {
           @relogin="onReloginSession"
         />
         <TaskSettingsCard
-          :tasks="cfg?.tasks ?? { sign: true, read: true, promos: true, quiz: true, search: true }"
+          :tasks="cfg?.tasks ?? { sign: true, read: true, promos: true, quiz: true, search: true, run_all: true }"
           @toggle="onTaskToggled"
         />
         <RuntimeCard
@@ -384,7 +386,12 @@ function onNoticeSaved(key: string, value: string): void {
     <!-- 底部操作栏 -->
     <footer class="footer">
       <button class="btn btn-primary run-btn" :disabled="taskRunning" @click="onStartTasks">🚀 一键运行</button>
-      <button class="btn btn-primary run-btn" :disabled="taskRunning" @click="onStartAllTasks">👥 运行全部账号</button>
+      <button
+        class="btn btn-primary run-btn"
+        :disabled="taskRunning || !runAllEnabled"
+        :title="runAllEnabled ? '' : '单账号模式已开启（任务设置 → 运行全部账号 关闭），请用「一键运行」'"
+        @click="onStartAllTasks"
+      >👥 运行全部账号</button>
       <button class="btn btn-danger" :disabled="!taskRunning" @click="onStopTasks">⏹ 停止</button>
       <button class="btn" @click="onTestNotify">🧪 测试通知</button>
       <span class="status">{{ statusText }}</span>

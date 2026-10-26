@@ -22,6 +22,25 @@ export const COOKIE_DOMAINS: string[] = [
   'https://login.live.com/'
 ]
 
+/** 清理 Chromium/Edge profile 锁文件。
+ * 自动化流程异常退出后会在 profile 目录残留 SingletonLock/SingletonSocket/SingletonCookie，
+ * 导致下次 launchPersistentContext 启动的 Edge 检测到锁后立即退出（“Target … closed”）或白屏。
+ * 每次启动浏览器前调用，幂等且只影响本程序自己的 profile。
+ */
+export function clearProfileLocks(profileDir: string): void {
+  for (const name of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
+    try {
+      const p = path.join(profileDir, name)
+      if (!fs.existsSync(p)) continue
+      const st = fs.statSync(p)
+      if (st.isDirectory()) fs.rmSync(p, { recursive: true, force: true })
+      else fs.unlinkSync(p)
+    } catch {
+      // 忽略清理失败
+    }
+  }
+}
+
 export interface CookieRecord {
   name: string
   value: string
@@ -106,6 +125,7 @@ export class BrowserSession {
       }
     }
     const profileDir = this.cfg.accountProfileDir(this.accountId)
+    clearProfileLocks(profileDir)
     let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | null = null
     try {
       note('正在打开 Edge 同步登录会话，请确认浏览器已登录微软账号...')
@@ -116,6 +136,8 @@ export class BrowserSession {
       })
       const page = await context.newPage()
       await page.goto('https://cn.bing.com/', { timeout: Math.min(timeoutMs, 45000) })
+      // 等待页面加载完成，避免白屏时误判未登录
+      await page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => undefined)
       await page.waitForTimeout(4000)
       // 登录态判定：页面停留于 Bing（未跳转 login.live.com）视为已登录。
       // 若停留在登录页，则在剩余时限内轮询等待用户手动完成登录，一旦回到 Bing 即成功。
@@ -162,6 +184,7 @@ export class BrowserSession {
   // ---------- 浏览器内执行（兜底：requests 会话失效时） ----------
   async pageExecute(script: string, url = 'https://cn.bing.com/', timeoutMs = 60000): Promise<string | null> {
     const profileDir = this.cfg.accountProfileDir(this.accountId)
+    clearProfileLocks(profileDir)
     let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | null = null
     try {
       context = await chromium.launchPersistentContext(profileDir, {
@@ -189,6 +212,7 @@ export class BrowserSession {
     try {
       if (!this.pageContext || !this.page || this.page.isClosed()) {
         await this.closePageContext()
+        clearProfileLocks(this.cfg.accountProfileDir(this.accountId))
         this.pageContext = await chromium.launchPersistentContext(
           this.cfg.accountProfileDir(this.accountId),
           {

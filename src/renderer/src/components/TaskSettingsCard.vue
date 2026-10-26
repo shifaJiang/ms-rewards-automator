@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{
-  tasks: { sign: boolean; read: boolean; promos: boolean; quiz: boolean; search: boolean }
+  tasks: { sign: boolean; read: boolean; promos: boolean; quiz: boolean; search: boolean; run_all?: boolean }
 }>()
 
 const emit = defineEmits<{
@@ -8,7 +8,7 @@ const emit = defineEmits<{
 }>()
 
 interface Item {
-  key: 'sign' | 'read' | 'promos' | 'quiz' | 'search'
+  key: 'sign' | 'read' | 'promos' | 'quiz' | 'search' | 'run_all'
   label: string
   desc: string
 }
@@ -18,7 +18,8 @@ const items: Item[] = [
   { key: 'read', label: '新闻阅读', desc: '15 篇 × 2 积分，自动阅读上报' },
   { key: 'promos', label: '活动卡片', desc: '含打卡、每日任务、桌面专享等' },
   { key: 'quiz', label: 'Quiz 自动答题', desc: '自动完成 Quiz 类活动卡片' },
-  { key: 'search', label: 'PC 搜索', desc: '随机搜索词自动搜索计分（60 积分）' }
+  { key: 'search', label: 'PC 搜索', desc: '随机搜索词自动搜索计分（60 积分）' },
+  { key: 'run_all', label: '运行全部账号', desc: '开：底部「运行全部账号」可用（按序跑所有账号）；关：仅运行当前账号' }
 ]
 
 function onToggle(item: Item, value: boolean): void {

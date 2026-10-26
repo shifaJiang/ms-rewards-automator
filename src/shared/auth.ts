@@ -176,6 +176,15 @@ export class AuthManager {
         const p = path.join(profileDir, f)
         if (fs.existsSync(p)) fs.rmSync(p, { force: true })
       }
+      // 清理残留的浏览器实例锁，避免 Edge 检测到锁后启动即退出（白屏）
+      for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
+        const p = path.join(profileDir, f)
+        if (fs.existsSync(p)) {
+          const st = fs.statSync(p)
+          if (st.isDirectory()) fs.rmSync(p, { recursive: true, force: true })
+          else fs.unlinkSync(p)
+        }
+      }
     } catch {
       // 忽略清理失败
     }

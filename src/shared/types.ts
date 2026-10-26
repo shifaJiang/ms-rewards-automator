@@ -32,6 +32,7 @@ export interface AppConfig {
     promos: boolean
     quiz: boolean
     search: boolean
+    run_all?: boolean
   }
   notice: {
     wework: string

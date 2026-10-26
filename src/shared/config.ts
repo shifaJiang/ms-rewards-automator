@@ -27,7 +27,8 @@ function defaults(): AppConfig {
       read: true, // 新闻阅读
       promos: true, // 活动卡片（含打卡）
       quiz: true, // Quiz 自动答题
-      search: true // PC 搜索
+      search: true, // PC 搜索
+      run_all: true // 运行全部账号（关闭后仅运行当前账号）
     },
     notice: {
       wework: '', // 企业微信群机器人 key
