@@ -1,5 +1,44 @@
 /** 通用工具（移植自 Python 标准库在业务中的用法） */
 
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFile } from 'node:child_process'
+
+/** 启动浏览器前清理 profile：删除锁文件 + 杀掉占用该 profile 的残留 Edge 进程。
+ *  解决：自动化异常退出后残留 msedge 进程/锁文件，导致下次 launchPersistentContext
+ *  启动即退出（Target page, context or browser has been closed / 白屏）。 */
+export function prepareBrowserProfile(profileDir: string): void {
+  for (const name of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
+    try {
+      const p = path.join(profileDir, name)
+      if (!fs.existsSync(p)) continue
+      const st = fs.statSync(p)
+      if (st.isDirectory()) fs.rmSync(p, { recursive: true, force: true })
+      else fs.unlinkSync(p)
+    } catch {
+      // 忽略清理失败
+    }
+  }
+  // 杀掉命令行引用该 profile 的残留 msedge 进程（异步执行，不阻塞浏览器启动）
+  const marker = path.basename(profileDir)
+  if (!marker) return
+  try {
+    execFile(
+      'powershell',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*${marker}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`
+      ],
+      { windowsHide: true, timeout: 10000 },
+      () => undefined
+    )
+  } catch {
+    // 忽略杀进程失败
+  }
+}
+
 /** 等价于 urllib.parse.quote（requests.utils.quote）。 */
 export function quote(s: string): string {
   return encodeURIComponent(s)

@@ -13,7 +13,7 @@ import type { Config } from './config'
 import type { Logger } from './logger'
 import { AUTH_URL_SELECT_ACCOUNT, CLIENT_ID, REDIRECT_URI, SCOPE, TOKEN_URL } from './constants'
 import { formEncode, HttpSession } from './http'
-import { nowUnix, unquote } from './utils'
+import { nowUnix, prepareBrowserProfile, unquote } from './utils'
 import type { AccountInfo } from './types'
 
 /** refresh_token 超过该天数则提前续期（油猴脚本同款策略） */
@@ -176,15 +176,8 @@ export class AuthManager {
         const p = path.join(profileDir, f)
         if (fs.existsSync(p)) fs.rmSync(p, { force: true })
       }
-      // 清理残留的浏览器实例锁，避免 Edge 检测到锁后启动即退出（白屏）
-      for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
-        const p = path.join(profileDir, f)
-        if (fs.existsSync(p)) {
-          const st = fs.statSync(p)
-          if (st.isDirectory()) fs.rmSync(p, { recursive: true, force: true })
-          else fs.unlinkSync(p)
-        }
-      }
+      // 清理残留浏览器实例（锁文件 + 占用该 profile 的残留进程），避免 Edge 启动即退出（白屏/Target closed）
+      prepareBrowserProfile(profileDir)
     } catch {
       // 忽略清理失败
     }

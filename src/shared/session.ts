@@ -13,6 +13,7 @@ import type { Config } from './config'
 import type { Logger } from './logger'
 import { AuthManager } from './auth'
 import type { AccountInfo } from './types'
+import { prepareBrowserProfile } from './utils'
 
 /** 需要导出的 Bing 相关域（与原版一致） */
 export const COOKIE_DOMAINS: string[] = [
@@ -22,24 +23,7 @@ export const COOKIE_DOMAINS: string[] = [
   'https://login.live.com/'
 ]
 
-/** 清理 Chromium/Edge profile 锁文件。
- * 自动化流程异常退出后会在 profile 目录残留 SingletonLock/SingletonSocket/SingletonCookie，
- * 导致下次 launchPersistentContext 启动的 Edge 检测到锁后立即退出（“Target … closed”）或白屏。
- * 每次启动浏览器前调用，幂等且只影响本程序自己的 profile。
- */
-export function clearProfileLocks(profileDir: string): void {
-  for (const name of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
-    try {
-      const p = path.join(profileDir, name)
-      if (!fs.existsSync(p)) continue
-      const st = fs.statSync(p)
-      if (st.isDirectory()) fs.rmSync(p, { recursive: true, force: true })
-      else fs.unlinkSync(p)
-    } catch {
-      // 忽略清理失败
-    }
-  }
-}
+/** 清理逻辑已迁移到 utils.prepareBrowserProfile（含锁文件清理 + 残留进程清理）。 */
 
 export interface CookieRecord {
   name: string
@@ -125,7 +109,7 @@ export class BrowserSession {
       }
     }
     const profileDir = this.cfg.accountProfileDir(this.accountId)
-    clearProfileLocks(profileDir)
+    prepareBrowserProfile(profileDir)
     let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | null = null
     try {
       note('正在打开 Edge 同步登录会话，请确认浏览器已登录微软账号...')
@@ -186,7 +170,7 @@ export class BrowserSession {
   // ---------- 浏览器内执行（兜底：requests 会话失效时） ----------
   async pageExecute(script: string, url = 'https://cn.bing.com/', timeoutMs = 60000): Promise<string | null> {
     const profileDir = this.cfg.accountProfileDir(this.accountId)
-    clearProfileLocks(profileDir)
+    prepareBrowserProfile(profileDir)
     let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | null = null
     try {
       context = await chromium.launchPersistentContext(profileDir, {
@@ -215,7 +199,7 @@ export class BrowserSession {
     try {
       if (!this.pageContext || !this.page || this.page.isClosed()) {
         await this.closePageContext()
-        clearProfileLocks(this.cfg.accountProfileDir(this.accountId))
+        prepareBrowserProfile(this.cfg.accountProfileDir(this.accountId))
         this.pageContext = await chromium.launchPersistentContext(
           this.cfg.accountProfileDir(this.accountId),
           {
